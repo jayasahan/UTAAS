@@ -220,11 +220,9 @@ export function PaperMarkingClaimPage() {
   const actionHelp = correctionMode
     ? claim.form.documents.length > 0
       ? 'Upload locally selected documents before saving or resubmitting; uploaded references remain separate from the request until saved.'
-      : claim.step === 3 && currentDocuments.length === 0
-        ? 'Attach at least one supporting document before resubmitting.'
-        : claim.step === 3 && !claim.form.declaration
-          ? 'Accept the declaration before resubmitting.'
-          : 'Saving updates this returned request. Resubmission returns the same request to the backend-defined review stage.'
+      : claim.step === 3 && !claim.form.declaration
+        ? 'Accept the declaration before resubmitting.'
+        : 'Saving updates this returned request. Resubmission returns the same request to the backend-defined review stage.'
     : !hasSession
       ? 'Sign in with the development lecturer account to upload documents, save drafts, or submit.'
       : !integration.profile.data
@@ -233,11 +231,9 @@ export function PaperMarkingClaimPage() {
           ? 'This claim workflow is available to an authenticated lecturer account only.'
           : claim.form.documents.length > 0
             ? 'Upload every locally selected document before saving or submitting.'
-            : claim.step === 3 && currentDocuments.length === 0
-              ? 'Upload at least one supporting document before submission.'
-              : claim.step === 3 && !claim.form.declaration
-                ? 'Accept the declaration before submission.'
-                : persistenceUnavailable;
+            : claim.step === 3 && !claim.form.declaration
+              ? 'Accept the declaration before submission.'
+              : persistenceUnavailable;
   useEffect(() => {
     const client = integration.session.client;
     if (!draftId || loadedDraft.current === draftId) return;
@@ -1084,8 +1080,7 @@ export function PaperMarkingClaimPage() {
                   claim.form.documents.length > 0 ||
                   Object.values(uploadStatus).some(
                     (status) => status === 'uploading',
-                  ) ||
-                  currentDocuments.length === 0
+                  )
                 }
                 aria-describedby="persistence-reason"
                 className="sm:ml-auto"

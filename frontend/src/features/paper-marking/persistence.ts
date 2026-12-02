@@ -202,10 +202,6 @@ export function toSubmissionPayload(
 ) {
   if (!form.declaration)
     throw new Error('Accept the declaration before submitting.');
-  if (!supportingDocuments.length)
-    throw new Error(
-      'Upload at least one supporting document before submitting.',
-    );
   const draft = toDraftPayload(form, supportingDocuments);
   return {
     personal: draft.personal,

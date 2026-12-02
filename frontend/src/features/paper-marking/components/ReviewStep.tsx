@@ -152,23 +152,29 @@ export function ReviewStep({
       </div>
       <div className="space-y-4 rounded-control border border-border p-4">
         <SectionHeading number={3}>Supporting Documents</SectionHeading>
-        <ul className="space-y-2">
-          {uploadedDocuments.map((doc) => (
-            <li key={doc.url} className="break-all">
-              {doc.name} ·{' '}
-              {documentLabels[
-                doc.documentType as keyof typeof documentLabels
-              ] ?? doc.documentType}{' '}
-              · Server upload confirmed
-            </li>
-          ))}
-          {form.documents.map((doc) => (
-            <li key={doc.id} className="break-all">
-              {doc.file.name} · {documentLabels[doc.category]} · Locally
-              selected, not uploaded
-            </li>
-          ))}
-        </ul>
+        {uploadedDocuments.length === 0 && form.documents.length === 0 ? (
+          <p className="text-sm text-muted">
+            No supporting documents attached (optional).
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {uploadedDocuments.map((doc) => (
+              <li key={doc.url} className="break-all">
+                {doc.name} ·{' '}
+                {documentLabels[
+                  doc.documentType as keyof typeof documentLabels
+                ] ?? doc.documentType}{' '}
+                · Server upload confirmed
+              </li>
+            ))}
+            {form.documents.map((doc) => (
+              <li key={doc.id} className="break-all">
+                {doc.file.name} · {documentLabels[doc.category]} · Locally
+                selected, not uploaded
+              </li>
+            ))}
+          </ul>
+        )}
         <Button variant="ghost" onClick={() => onEdit(2)}>
           Edit supporting documents
         </Button>

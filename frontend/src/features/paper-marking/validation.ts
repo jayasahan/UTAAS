@@ -40,6 +40,7 @@ export function validateStep(
   step: number,
   uploadedDocumentCount = 0,
 ): FieldError[] {
+  void uploadedDocumentCount;
   const errors: FieldError[] = [];
   const add = (field: string, message: string) =>
     errors.push({ field, message, step });
@@ -111,11 +112,6 @@ export function validateStep(
         );
     });
   }
-  if (step === 2 && form.documents.length + uploadedDocumentCount === 0)
-    add(
-      'documents',
-      'Select at least one supporting document for local review.',
-    );
   return errors;
 }
 export function validateReview(

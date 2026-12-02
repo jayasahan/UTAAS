@@ -203,14 +203,15 @@ describe('claim validation and estimates', () => {
       ),
     ).toMatch(/10 MiB/);
   });
-  it('requires documents and declaration for local review only', () => {
-    expect(validateStep(createForm(), 2)).toEqual([
-      { field: 'documents', message: expect.any(String), step: 2 },
-    ]);
+  it('allows optional supporting documents while requiring declaration for review', () => {
+    expect(validateStep(createForm(), 2)).toEqual([]);
     expect(
       validateReview(createForm()).some(
         (error) => error.field === 'declaration',
       ),
     ).toBe(true);
+    expect(
+      validateReview(createForm()).some((error) => error.field === 'documents'),
+    ).toBe(false);
   });
 });
