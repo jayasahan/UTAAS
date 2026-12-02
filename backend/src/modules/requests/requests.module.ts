@@ -14,10 +14,12 @@ import { AdminModule } from '../admin/admin.module';
 import { FeeCalculationService } from './services/fee-calculation.service';
 import { TrackingNumberService } from './services/tracking-number.service';
 import { PaperMarkingClaimService } from './services/paper-marking-claim.service';
+import { GeneralReimbursementClaimService } from './services/general-reimbursement-claim.service';
 import { WorkflowStateMachineService } from './services/workflow-state-machine.service';
 import { TrackingHistoryService } from './services/tracking-history.service';
 import { ExamPaperStructureService } from './services/exam-paper-structure.service';
 import { PaperMarkingController } from './controllers/paper-marking.controller';
+import { GeneralReimbursementController } from './controllers/general-reimbursement.controller';
 import { WorkflowController } from './controllers/workflow.controller';
 import { TrackingHistoryController } from './controllers/tracking-history.controller';
 import { DocumentsController } from './controllers/documents.controller';
@@ -40,6 +42,7 @@ import { DocumentsController } from './controllers/documents.controller';
   ],
   controllers: [
     PaperMarkingController,
+    GeneralReimbursementController,
     WorkflowController,
     TrackingHistoryController,
     DocumentsController,
@@ -48,6 +51,7 @@ import { DocumentsController } from './controllers/documents.controller';
     FeeCalculationService,
     TrackingNumberService,
     PaperMarkingClaimService,
+    GeneralReimbursementClaimService,
     WorkflowStateMachineService,
     TrackingHistoryService,
     ExamPaperStructureService,
@@ -56,6 +60,7 @@ import { DocumentsController } from './controllers/documents.controller';
     FeeCalculationService,
     TrackingNumberService,
     PaperMarkingClaimService,
+    GeneralReimbursementClaimService,
     WorkflowStateMachineService,
     TrackingHistoryService,
     ExamPaperStructureService,
