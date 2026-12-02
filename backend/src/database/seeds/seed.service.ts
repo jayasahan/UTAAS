@@ -40,6 +40,8 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedWorkflowTemplates(requestType);
     const examDutyType = await this.seedExaminationDutyRequestType();
     await this.seedExaminationDutyWorkflowTemplate(examDutyType);
+    const generalReimbursementType = await this.seedGeneralReimbursementRequestType();
+    await this.seedGeneralReimbursementWorkflowTemplate(generalReimbursementType);
     await this.seedCourseModules(departments);
     this.logger.log('Database seed check completed successfully.');
   }
@@ -250,6 +252,8 @@ export class SeedService implements OnApplicationBootstrap {
 
   private async seedExaminationDutyRequestType(): Promise<RequestType> {
     const code = 'EXAMINATION_DUTY';
+  private async seedGeneralReimbursementRequestType(): Promise<RequestType> {
+    const code = 'GENERAL_REIMBURSEMENT';
     let reqType = await this.requestTypeRepo.findOne({ where: { code } });
     if (!reqType) {
       reqType = await this.requestTypeRepo.save(
@@ -258,6 +262,9 @@ export class SeedService implements OnApplicationBootstrap {
           name: 'Examination Duty Reimbursement Claim',
           description:
             'Claim remuneration for invigilation, hall supervision, and examination duty sessions.',
+          name: 'General Reimbursement Claim',
+          description:
+            'Claim reimbursement for approved faculty, travel, stationery, or operational expenses.',
           isActive: true,
         }),
       );
@@ -267,6 +274,7 @@ export class SeedService implements OnApplicationBootstrap {
   }
 
   private async seedExaminationDutyWorkflowTemplate(requestType: RequestType) {
+  private async seedGeneralReimbursementWorkflowTemplate(requestType: RequestType) {
     const template = await this.workflowTemplateRepo.findOne({
       where: { requestTypeId: requestType.id, version: 1 },
     });
@@ -319,6 +327,7 @@ export class SeedService implements OnApplicationBootstrap {
         }),
       );
       this.logger.log(`Seeded 6-Stage WorkflowTemplate v1 for ${requestType.code}`);
+      this.logger.log(`Seeded 5-Stage WorkflowTemplate v1 for ${requestType.code}`);
     }
   }
 
