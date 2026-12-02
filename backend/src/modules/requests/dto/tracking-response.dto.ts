@@ -58,6 +58,9 @@ export class TrackingResponseDto {
   @ApiProperty({ example: 'Paper Setting & Marking Claim' })
   requestType: string;
 
+  @ApiPropertyOptional({ example: 'PAPER_MARKING' })
+  requestTypeCode?: string;
+
   @ApiProperty({ enum: RequestStatus, example: RequestStatus.UNDER_REVIEW })
   status: RequestStatus;
 
