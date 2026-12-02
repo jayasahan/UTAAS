@@ -252,8 +252,6 @@ export class SeedService implements OnApplicationBootstrap {
 
   private async seedExaminationDutyRequestType(): Promise<RequestType> {
     const code = 'EXAMINATION_DUTY';
-  private async seedGeneralReimbursementRequestType(): Promise<RequestType> {
-    const code = 'GENERAL_REIMBURSEMENT';
     let reqType = await this.requestTypeRepo.findOne({ where: { code } });
     if (!reqType) {
       reqType = await this.requestTypeRepo.save(
@@ -262,9 +260,6 @@ export class SeedService implements OnApplicationBootstrap {
           name: 'Examination Duty Reimbursement Claim',
           description:
             'Claim remuneration for invigilation, hall supervision, and examination duty sessions.',
-          name: 'General Reimbursement Claim',
-          description:
-            'Claim reimbursement for approved faculty, travel, stationery, or operational expenses.',
           isActive: true,
         }),
       );
@@ -274,7 +269,6 @@ export class SeedService implements OnApplicationBootstrap {
   }
 
   private async seedExaminationDutyWorkflowTemplate(requestType: RequestType) {
-  private async seedGeneralReimbursementWorkflowTemplate(requestType: RequestType) {
     const template = await this.workflowTemplateRepo.findOne({
       where: { requestTypeId: requestType.id, version: 1 },
     });
@@ -327,6 +321,73 @@ export class SeedService implements OnApplicationBootstrap {
         }),
       );
       this.logger.log(`Seeded 6-Stage WorkflowTemplate v1 for ${requestType.code}`);
+    }
+  }
+
+  private async seedGeneralReimbursementRequestType(): Promise<RequestType> {
+    const code = 'GENERAL_REIMBURSEMENT';
+    let reqType = await this.requestTypeRepo.findOne({ where: { code } });
+    if (!reqType) {
+      reqType = await this.requestTypeRepo.save(
+        this.requestTypeRepo.create({
+          code,
+          name: 'General Reimbursement Claim',
+          description:
+            'Claim reimbursement for approved faculty, travel, stationery, or operational expenses.',
+          isActive: true,
+        }),
+      );
+      this.logger.log(`Seeded RequestType: ${reqType.code}`);
+    }
+    return reqType;
+  }
+
+  private async seedGeneralReimbursementWorkflowTemplate(requestType: RequestType) {
+    const template = await this.workflowTemplateRepo.findOne({
+      where: { requestTypeId: requestType.id, version: 1 },
+    });
+
+    if (!template) {
+      await this.workflowTemplateRepo.save(
+        this.workflowTemplateRepo.create({
+          requestTypeId: requestType.id,
+          version: 1,
+          stages: [
+            {
+              order: 0,
+              stageKey: 'SUBMISSION',
+              stageName: 'Lecturer Submission',
+              requiredRole: UserRole.LECTURER,
+            },
+            {
+              order: 1,
+              stageKey: 'HEAD_OF_DEPARTMENT',
+              stageName: 'Head of the Department Recommendation',
+              requiredRole: UserRole.HOD,
+              isDepartmentScoped: true,
+            },
+            {
+              order: 2,
+              stageKey: 'DEAN',
+              stageName: 'Dean Faculty Approval',
+              requiredRole: UserRole.DEAN,
+            },
+            {
+              order: 3,
+              stageKey: 'FINANCIAL_OFFICE',
+              stageName: 'Financial Office Audit & Verification',
+              requiredRole: UserRole.FINANCIAL_OFFICER,
+            },
+            {
+              order: 4,
+              stageKey: 'ASSISTANT_BURSAR',
+              stageName: 'Assistant Bursar Payout Authorization & Settlement',
+              requiredRole: UserRole.ASSISTANT_BURSAR,
+            },
+          ],
+          isActive: true,
+        }),
+      );
       this.logger.log(`Seeded 5-Stage WorkflowTemplate v1 for ${requestType.code}`);
     }
   }
