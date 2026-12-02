@@ -190,104 +190,246 @@ export function OfficerClaimReviewView({
                 />
               </div>
               <FieldList values={review.personal} fields={personalFields} />
-              <div className="border-t border-border pt-5">
-                <h3 className="mb-4 font-semibold text-brand">
-                  Academic information
-                </h3>
-                <FieldList values={review.academic} fields={academicFields} />
-              </div>
+              {review.claimKind === 'paper-marking' && (
+                <div className="border-t border-border pt-5">
+                  <h3 className="mb-4 font-semibold text-brand">
+                    Academic information
+                  </h3>
+                  <FieldList values={review.academic} fields={academicFields} />
+                </div>
+              )}
+              {review.comments && (
+                <div className="border-t border-border pt-5">
+                  <h3 className="mb-2 font-semibold text-brand">
+                    Applicant remarks
+                  </h3>
+                  <p className="text-sm text-ink">{review.comments}</p>
+                </div>
+              )}
             </section>
 
             <section
               aria-labelledby="review-claim-title"
               className="space-y-5 border-t border-border pt-6"
             >
-              <div id="review-claim-title">
-                <SectionHeading
-                  number={2}
-                  title="Paper Setting & Marking Details"
-                  description="Paper rows remain separate; the total and fee lines are returned by the server."
-                />
-              </div>
-              {review.papers.length === 0 ? (
-                <EmptyState title="No paper rows were returned">
-                  <p>Paper details are unavailable in the persisted claim.</p>
-                </EmptyState>
-              ) : (
-                <Table
-                  caption="Paper Setting and Marking claim rows"
-                  variant="claim"
-                >
-                  <thead>
-                    <tr>
-                      <TableHead>Paper</TableHead>
-                      <TableHead>Duration (hours)</TableHead>
-                      <TableHead>Setting</TableHead>
-                      <TableHead>Moderation</TableHead>
-                      <TableHead>Translation</TableHead>
-                      <TableHead>Scripts marked</TableHead>
-                      <TableHead>Second-marked</TableHead>
-                      <TableHead>Assessment unit</TableHead>
-                      <TableHead>Assessment quantity</TableHead>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {review.papers.map((paper, index) => (
-                      <tr key={`${review.id}-paper-${index + 1}`}>
-                        <TableCell className="font-semibold text-brand">
-                          {paper.title ??
-                            `Paper ${index + 1} — title unavailable`}
-                        </TableCell>
-                        <TableCell>{paper.durationHours ?? '—'}</TableCell>
-                        <TableCell>{paper.settingCount ?? '—'}</TableCell>
-                        <TableCell>{paper.moderationCount ?? '—'}</TableCell>
-                        <TableCell>{paper.translationCount ?? '—'}</TableCell>
-                        <TableCell>{paper.scriptCount ?? '—'}</TableCell>
-                        <TableCell>{paper.secondMarkingCount ?? '—'}</TableCell>
-                        <TableCell>
-                          {paper.assessmentUnit ?? 'Not provided'}
-                        </TableCell>
-                        <TableCell>{paper.assessmentQuantity ?? '—'}</TableCell>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
+              {review.claimKind === 'general-reimbursement' && (
+                <>
+                  <div id="review-claim-title">
+                    <SectionHeading
+                      number={2}
+                      title="Expense Particulars"
+                      description="Claimed expense rows submitted for reimbursement; the total below is confirmed by the server."
+                    />
+                  </div>
+                  {review.expenses.length === 0 ? (
+                    <EmptyState title="No expense rows were returned">
+                      <p>
+                        Expense details are unavailable in the persisted claim.
+                      </p>
+                    </EmptyState>
+                  ) : (
+                    <Table
+                      caption="General reimbursement expense rows"
+                      variant="claim"
+                    >
+                      <thead>
+                        <tr>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Description</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead>Receipt / Ref</TableHead>
+                          <TableHead>Amount (LKR)</TableHead>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {review.expenses.map((expense, index) => (
+                          <tr key={`${review.id}-expense-${index + 1}`}>
+                            <TableCell>{expense.date ?? '—'}</TableCell>
+                            <TableCell className="font-semibold text-brand">
+                              {expense.description ??
+                                `Entry ${index + 1} — description unavailable`}
+                            </TableCell>
+                            <TableCell>{expense.category ?? '—'}</TableCell>
+                            <TableCell>
+                              {expense.receiptNumber ?? '—'}
+                            </TableCell>
+                            <TableCell className="font-semibold tabular-nums">
+                              {expense.amount == null
+                                ? '—'
+                                : amount.format(expense.amount)}
+                            </TableCell>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  )}
+                </>
               )}
 
-              {review.feeLines.length > 0 ? (
-                <div className="space-y-3">
-                  <h3 className="font-semibold text-brand">
-                    Server fee breakdown (LKR)
-                  </h3>
-                  <Table caption="Server-confirmed fee lines" variant="claim">
-                    <thead>
-                      <tr>
-                        <TableHead>Fee item</TableHead>
-                        <TableHead>Rate</TableHead>
-                        <TableHead>Quantity</TableHead>
-                        <TableHead>Server subtotal</TableHead>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {review.feeLines.map((line) => (
-                        <tr key={line.key}>
-                          <TableCell>{line.label}</TableCell>
-                          <TableCell>
-                            {amount.format(line.rate)} {line.unit}
-                          </TableCell>
-                          <TableCell>{quantity.format(line.count)}</TableCell>
-                          <TableCell className="font-semibold tabular-nums">
-                            {amount.format(line.subtotal)}
-                          </TableCell>
+              {review.claimKind === 'examination-duty' && (
+                <>
+                  <div id="review-claim-title">
+                    <SectionHeading
+                      number={2}
+                      title="Examination Duty Particulars"
+                      description="Claimed examination duty sessions; the total below is confirmed by the server."
+                    />
+                  </div>
+                  {review.duties.length === 0 ? (
+                    <EmptyState title="No duty rows were returned">
+                      <p>
+                        Examination duty details are unavailable in the
+                        persisted claim.
+                      </p>
+                    </EmptyState>
+                  ) : (
+                    <Table
+                      caption="Examination duty claim rows"
+                      variant="claim"
+                    >
+                      <thead>
+                        <tr>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Duty</TableHead>
+                          <TableHead>Time</TableHead>
+                          <TableHead>Duty type</TableHead>
+                          <TableHead>Remarks</TableHead>
+                          <TableHead>Amount (LKR)</TableHead>
                         </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
-              ) : (
-                <p className="text-sm text-muted">
-                  Server fee breakdown unavailable.
-                </p>
+                      </thead>
+                      <tbody>
+                        {review.duties.map((duty, index) => (
+                          <tr key={`${review.id}-duty-${index + 1}`}>
+                            <TableCell>{duty.date ?? '—'}</TableCell>
+                            <TableCell className="font-semibold text-brand">
+                              {duty.duty ??
+                                `Entry ${index + 1} — duty unavailable`}
+                            </TableCell>
+                            <TableCell>
+                              {duty.startTime || duty.endTime
+                                ? `${duty.startTime ?? '—'}–${duty.endTime ?? '—'}`
+                                : '—'}
+                            </TableCell>
+                            <TableCell>{duty.dutyType ?? '—'}</TableCell>
+                            <TableCell>{duty.remarks ?? '—'}</TableCell>
+                            <TableCell className="font-semibold tabular-nums">
+                              {duty.amount == null
+                                ? '—'
+                                : amount.format(duty.amount)}
+                            </TableCell>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  )}
+                </>
+              )}
+
+              {review.claimKind === 'paper-marking' && (
+                <>
+                  <div id="review-claim-title">
+                    <SectionHeading
+                      number={2}
+                      title="Paper Setting & Marking Details"
+                      description="Paper rows remain separate; the total and fee lines are returned by the server."
+                    />
+                  </div>
+                  {review.papers.length === 0 ? (
+                    <EmptyState title="No paper rows were returned">
+                      <p>
+                        Paper details are unavailable in the persisted claim.
+                      </p>
+                    </EmptyState>
+                  ) : (
+                    <Table
+                      caption="Paper Setting and Marking claim rows"
+                      variant="claim"
+                    >
+                      <thead>
+                        <tr>
+                          <TableHead>Paper</TableHead>
+                          <TableHead>Duration (hours)</TableHead>
+                          <TableHead>Setting</TableHead>
+                          <TableHead>Moderation</TableHead>
+                          <TableHead>Translation</TableHead>
+                          <TableHead>Scripts marked</TableHead>
+                          <TableHead>Second-marked</TableHead>
+                          <TableHead>Assessment unit</TableHead>
+                          <TableHead>Assessment quantity</TableHead>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {review.papers.map((paper, index) => (
+                          <tr key={`${review.id}-paper-${index + 1}`}>
+                            <TableCell className="font-semibold text-brand">
+                              {paper.title ??
+                                `Paper ${index + 1} — title unavailable`}
+                            </TableCell>
+                            <TableCell>{paper.durationHours ?? '—'}</TableCell>
+                            <TableCell>{paper.settingCount ?? '—'}</TableCell>
+                            <TableCell>
+                              {paper.moderationCount ?? '—'}
+                            </TableCell>
+                            <TableCell>
+                              {paper.translationCount ?? '—'}
+                            </TableCell>
+                            <TableCell>{paper.scriptCount ?? '—'}</TableCell>
+                            <TableCell>
+                              {paper.secondMarkingCount ?? '—'}
+                            </TableCell>
+                            <TableCell>
+                              {paper.assessmentUnit ?? 'Not provided'}
+                            </TableCell>
+                            <TableCell>
+                              {paper.assessmentQuantity ?? '—'}
+                            </TableCell>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </Table>
+                  )}
+
+                  {review.feeLines.length > 0 ? (
+                    <div className="space-y-3">
+                      <h3 className="font-semibold text-brand">
+                        Server fee breakdown (LKR)
+                      </h3>
+                      <Table
+                        caption="Server-confirmed fee lines"
+                        variant="claim"
+                      >
+                        <thead>
+                          <tr>
+                            <TableHead>Fee item</TableHead>
+                            <TableHead>Rate</TableHead>
+                            <TableHead>Quantity</TableHead>
+                            <TableHead>Server subtotal</TableHead>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {review.feeLines.map((line) => (
+                            <tr key={line.key}>
+                              <TableCell>{line.label}</TableCell>
+                              <TableCell>
+                                {amount.format(line.rate)} {line.unit}
+                              </TableCell>
+                              <TableCell>
+                                {quantity.format(line.count)}
+                              </TableCell>
+                              <TableCell className="font-semibold tabular-nums">
+                                {amount.format(line.subtotal)}
+                              </TableCell>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </Table>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted">
+                      Server fee breakdown unavailable.
+                    </p>
+                  )}
+                </>
               )}
 
               <p className="ml-auto w-fit rounded-control bg-teal-50 px-5 py-3 font-bold text-success">

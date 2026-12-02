@@ -84,4 +84,22 @@ describe('lecturer dashboard data helpers', () => {
     expect(latestDraftHref([request])).toBeNull();
     expect(latestTrackableRequestHref([draft])).toBeNull();
   });
+
+  it('routes general reimbursement and examination duty drafts to their specific form pages', () => {
+    const generalDraft = item('DRAFT', {
+      id: 'gr-1',
+      requestType: 'General Reimbursement Claim',
+    });
+    const dutyDraft = item('DRAFT', {
+      id: 'ed-1',
+      requestType: 'Examination Duty Reimbursement Claim',
+    });
+
+    expect(requestHref(generalDraft)).toBe(
+      '/requests/new/general-reimbursement?draftId=gr-1',
+    );
+    expect(requestHref(dutyDraft)).toBe(
+      '/requests/new/examination-duty?draftId=ed-1',
+    );
+  });
 });

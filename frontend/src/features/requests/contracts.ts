@@ -42,6 +42,7 @@ export interface RequestListItem {
   id: string;
   trackingNumber: string;
   requestType: string;
+  requestTypeCode?: string | null;
   status: RequestStatus;
   currentStageKey: string;
   totalAmount: number;
@@ -68,6 +69,9 @@ export function decodeRequestPage(value: unknown): RequestPage {
         id: text(item.id),
         trackingNumber: text(item.trackingNumber),
         requestType: text(item.requestType),
+        ...(item.requestTypeCode != null
+          ? { requestTypeCode: optionalText(item.requestTypeCode) }
+          : {}),
         status: status(item.status),
         currentStageKey: text(item.currentStageKey),
         totalAmount: finiteAmount(item.totalAmount),
@@ -150,6 +154,7 @@ export interface TrackingStage {
 export interface RequestTracking {
   trackingNumber: string;
   requestType: string;
+  requestTypeCode?: string | null;
   status: RequestStatus;
   totalAmount: number;
   returningOfficerId: string | null;
@@ -179,6 +184,9 @@ export function decodeRequestTracking(value: unknown): RequestTracking {
   return {
     trackingNumber: text(data.trackingNumber),
     requestType: text(data.requestType),
+    ...(data.requestTypeCode != null
+      ? { requestTypeCode: optionalText(data.requestTypeCode) }
+      : {}),
     status: status(data.status),
     totalAmount: finiteAmount(data.totalAmount),
     returningOfficerId: optionalText(data.returningOfficerId),

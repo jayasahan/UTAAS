@@ -10,6 +10,12 @@ import {
   decodeRequestTracking,
   displayMetadata,
 } from '../features/requests/contracts';
+import {
+  detailApiPathForKind,
+  detectClaimKind,
+  type ClaimKind,
+} from '../features/requests/requestTypes';
+import { ReimbursementClaimDetails } from '../features/requests/ReimbursementClaimDetails';
 import { CorrectionReview } from '../features/corrections/CorrectionReview';
 import { useRequestResource } from '../features/requests/useRequestResource';
 import type { RequestResource } from '../features/requests/useRequestResource';
@@ -81,6 +87,7 @@ export function RequestDetailPage() {
   const { requestId = '' } = useParams();
   const location = useLocation();
   const routeState = location.state as {
+    claimKind?: ClaimKind;
     submissionConfirmed?: unknown;
     resubmissionConfirmed?: unknown;
   } | null;
@@ -92,7 +99,7 @@ export function RequestDetailPage() {
   const validId = uuidPattern.test(requestId);
   const pathId = validId ? encodeURIComponent(requestId) : null;
   const detail = useRequestResource(
-    pathId ? `/requests/paper-marking/${pathId}` : null,
+    validId ? detailApiPathForKind(requestId, routeState?.claimKind) : null,
     decodeRequestDetail,
   );
   const tracking = useRequestResource(
@@ -103,6 +110,13 @@ export function RequestDetailPage() {
     pathId && detail.data ? `/requests/${pathId}/history` : null,
     decodeRequestHistory,
   );
+  const claimKind: ClaimKind = detail.data
+    ? detectClaimKind(
+        detail.data.formData,
+        tracking.data?.requestTypeCode ?? tracking.data?.requestType ?? null,
+      )
+    : (routeState?.claimKind ?? 'paper-marking');
+  const isPaperMarking = claimKind === 'paper-marking';
   const correctionProfile = useRequestResource(
     detail.data?.status === 'RETURNED_FOR_CORRECTION' ? '/auth/me' : null,
     decodeProfile,
@@ -185,40 +199,61 @@ export function RequestDetailPage() {
       {!detail.data && (
         <RequestLoadState title="Request details" resource={detail} />
       )}
-      {detail.data && detail.data.status === 'RETURNED_FOR_CORRECTION' && (
-        <CorrectionReview
-          request={detail.data}
-          tracking={tracking.data}
-          history={history.data}
-          canEdit={canEditCorrection}
-          {...(correctionEditReason
-            ? { editReason: correctionEditReason }
-            : {})}
+      {detail.data &&
+        isPaperMarking &&
+        detail.data.status === 'RETURNED_FOR_CORRECTION' && (
+          <CorrectionReview
+            request={detail.data}
+            tracking={tracking.data}
+            history={history.data}
+            canEdit={canEditCorrection}
+            {...(correctionEditReason
+              ? { editReason: correctionEditReason }
+              : {})}
+          />
+        )}
+      {detail.data &&
+        !isPaperMarking &&
+        detail.data.status === 'RETURNED_FOR_CORRECTION' && (
+          <Alert title="Returned for correction" tone="warning">
+            <p>
+              This claim has been returned for correction. Review the approval
+              progress and history below for reviewer comments.
+            </p>
+          </Alert>
+        )}
+      {detail.data &&
+        isPaperMarking &&
+        detail.data.status !== 'RETURNED_FOR_CORRECTION' && (
+          <Card>
+            <h2 className="text-lg font-bold text-brand">Claim information</h2>
+            <dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
+              {displayMetadata(detail.data.formData).map((field) => (
+                <div
+                  key={field.label}
+                  className="min-w-0 [overflow-wrap:anywhere]"
+                >
+                  <dt className="text-sm text-muted">{field.label}</dt>
+                  <dd className="font-semibold text-ink">{field.value}</dd>
+                </div>
+              ))}
+              <div>
+                <dt className="text-sm text-muted">Request type</dt>
+                <dd className="font-semibold text-ink">
+                  {tracking.data?.requestType ?? 'Request type unavailable'}
+                </dd>
+              </div>
+            </dl>
+          </Card>
+        )}
+      {detail.data && !isPaperMarking && (
+        <ReimbursementClaimDetails
+          kind={claimKind}
+          formData={detail.data.formData}
+          requestType={tracking.data?.requestType ?? null}
         />
       )}
-      {detail.data && detail.data.status !== 'RETURNED_FOR_CORRECTION' && (
-        <Card>
-          <h2 className="text-lg font-bold text-brand">Claim information</h2>
-          <dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
-            {displayMetadata(detail.data.formData).map((field) => (
-              <div
-                key={field.label}
-                className="min-w-0 [overflow-wrap:anywhere]"
-              >
-                <dt className="text-sm text-muted">{field.label}</dt>
-                <dd className="font-semibold text-ink">{field.value}</dd>
-              </div>
-            ))}
-            <div>
-              <dt className="text-sm text-muted">Request type</dt>
-              <dd className="font-semibold text-ink">
-                {tracking.data?.requestType ?? 'Request type unavailable'}
-              </dd>
-            </div>
-          </dl>
-        </Card>
-      )}
-      {detail.data && (
+      {detail.data && isPaperMarking && (
         <RequestPaperStructure
           key={detail.data.id}
           formData={detail.data.formData}

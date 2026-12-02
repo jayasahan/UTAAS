@@ -8,7 +8,7 @@ import { useSession } from '../../auth/session';
 const navigation = [
   { to: '/', label: 'Dashboard', end: true },
   { to: '/requests', label: 'My Applications', end: true },
-  { to: '/requests/new', label: 'New Application', end: true },
+  { to: '/requests/new', label: 'New Application', end: false },
 ];
 
 interface AppLayoutProps {

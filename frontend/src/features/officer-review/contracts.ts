@@ -10,6 +10,7 @@ import type {
   RequestStatus,
   RequestTracking,
 } from '../requests/contracts';
+import { detectClaimKind, type ClaimKind } from '../requests/requestTypes';
 
 export interface ReviewPersonalInfo {
   fullName: string | null;
@@ -41,6 +42,24 @@ export interface ReviewPaperRow {
   assessmentQuantity: number | null;
 }
 
+export interface ReviewExpenseRow {
+  date: string | null;
+  description: string | null;
+  category: string | null;
+  receiptNumber: string | null;
+  amount: number | null;
+}
+
+export interface ReviewDutyRow {
+  date: string | null;
+  duty: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  dutyType: string | null;
+  remarks: string | null;
+  amount: number | null;
+}
+
 export interface ReviewFeeLine {
   key: string;
   label: string;
@@ -65,6 +84,7 @@ export interface OfficerClaimReview {
   trackingNumber: string;
   applicantName: string | null;
   requestType: string;
+  claimKind: ClaimKind;
   status: RequestStatus;
   currentStageKey: string;
   submittedAt: string;
@@ -72,6 +92,9 @@ export interface OfficerClaimReview {
   personal: ReviewPersonalInfo;
   academic: ReviewAcademicInfo;
   papers: ReviewPaperRow[];
+  expenses: ReviewExpenseRow[];
+  duties: ReviewDutyRow[];
+  comments: string | null;
   feeLines: ReviewFeeLine[];
   documents: ReviewDocumentMetadata[];
   tracking: RequestTracking;
@@ -143,6 +166,38 @@ function decodePaper(value: unknown): ReviewPaperRow {
     secondMarkingCount: optionalNumber(row.secondMarkingCount),
     assessmentUnit: assessmentUnit ?? null,
     assessmentQuantity: optionalNumber(row.assessmentQuantity),
+  };
+}
+
+function optionalAmount(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isFinite(parsed) || parsed < 0)
+    throw new Error('Invalid claim review amount');
+  return parsed;
+}
+
+function decodeExpense(value: unknown): ReviewExpenseRow {
+  const row = record(value);
+  return {
+    date: optionalText(row.date),
+    description: optionalText(row.description),
+    category: optionalText(row.category),
+    receiptNumber: optionalText(row.receiptNumber),
+    amount: optionalAmount(row.amount),
+  };
+}
+
+function decodeDuty(value: unknown): ReviewDutyRow {
+  const row = record(value);
+  return {
+    date: optionalText(row.date),
+    duty: optionalText(row.duty),
+    startTime: optionalText(row.startTime),
+    endTime: optionalText(row.endTime),
+    dutyType: optionalText(row.dutyType),
+    remarks: optionalText(row.remarks),
+    amount: optionalAmount(row.amount),
   };
 }
 
@@ -220,15 +275,24 @@ export function decodeOfficerClaimReview(
   const academic = optionalRecord(formData.metadata ?? formData.academic);
   const paperValues = formData.papers == null ? [] : formData.papers;
   if (!Array.isArray(paperValues)) throw new Error('Invalid paper rows');
+  const expenseValues = formData.expenses == null ? [] : formData.expenses;
+  if (!Array.isArray(expenseValues)) throw new Error('Invalid expense rows');
+  const dutyValues = formData.duties == null ? [] : formData.duties;
+  if (!Array.isArray(dutyValues)) throw new Error('Invalid duty rows');
   const applicant = optionalRecord(rawDetail.applicant);
   const applicantName =
     optionalText(personal.fullName) ?? optionalText(applicant.fullName);
+  const claimKind = detectClaimKind(
+    formData,
+    tracking.requestTypeCode ?? tracking.requestType,
+  );
 
   return {
     id: detail.id,
     trackingNumber: detail.trackingNumber,
     applicantName,
     requestType: tracking.requestType,
+    claimKind,
     status: detail.status,
     currentStageKey: detail.currentStageKey,
     submittedAt: detail.createdAt,
@@ -236,6 +300,9 @@ export function decodeOfficerClaimReview(
     personal: mapStrings(personal, personalKeys),
     academic: mapStrings(academic, academicKeys),
     papers: paperValues.map(decodePaper),
+    expenses: expenseValues.map(decodeExpense),
+    duties: dutyValues.map(decodeDuty),
+    comments: optionalText(formData.comments),
     feeLines: decodeFeeLines(formData.feeCalculation),
     documents: decodeDocuments(formData.supportingDocuments),
     tracking,

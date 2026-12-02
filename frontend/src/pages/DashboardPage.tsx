@@ -287,7 +287,7 @@ export function DashboardPage() {
         <ActionLink
           to="/requests/new"
           title="New Application"
-          description="Start a Paper Setting & Marking claim"
+          description="Choose a payment or reimbursement claim"
           emphasis
         />
       </header>
