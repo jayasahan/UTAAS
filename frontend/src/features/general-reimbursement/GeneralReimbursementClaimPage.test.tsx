@@ -181,6 +181,15 @@ describe('GeneralReimbursementClaimPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
+    // Step 3 must block advancing until at least one supporting document is uploaded
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByText(/Upload at least one supporting document/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Review & Submit' }),
+    ).not.toBeInTheDocument();
+
     const file = new File(['receipt-bytes'], 'receipt.pdf', {
       type: 'application/pdf',
     });

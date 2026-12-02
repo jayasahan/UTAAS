@@ -177,6 +177,10 @@ export function toGeneralSubmitPayload(args: {
     throw new Error(
       'Upload or remove locally selected files before submitting.',
     );
+  if (args.uploadedDocuments.length === 0)
+    throw new Error(
+      'Upload at least one supporting document before submitting a general reimbursement claim.',
+    );
   if (!args.declaration)
     throw new Error('Accept the declaration before submitting.');
 

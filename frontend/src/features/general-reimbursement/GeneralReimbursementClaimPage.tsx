@@ -100,6 +100,7 @@ export function GeneralReimbursementClaimPage() {
   const [comments, setComments] = useState('');
   const [personalAttempted, setPersonalAttempted] = useState(false);
   const [expenseError, setExpenseError] = useState('');
+  const [documentError, setDocumentError] = useState('');
   const [draftBusy, setDraftBusy] = useState(Boolean(validQueryDraftId));
   const [draftError, setDraftError] = useState(
     queryDraftId && !validQueryDraftId
@@ -300,6 +301,7 @@ export function GeneralReimbursementClaimPage() {
         ...current,
         { ...uploaded, attachedToClaim: false },
       ]);
+      setDocumentError('');
       setLocalDocuments((current) =>
         current.filter((entry) => entry.id !== doc.id),
       );
@@ -368,6 +370,21 @@ export function GeneralReimbursementClaimPage() {
         return;
       }
       setExpenseError('');
+    }
+    if (step === 3) {
+      if (localDocuments.length > 0) {
+        setDocumentError(
+          'Upload or remove all locally selected files before continuing.',
+        );
+        return;
+      }
+      if (uploadedDocuments.length === 0) {
+        setDocumentError(
+          'Upload at least one supporting document (receipt, invoice, or approval letter) before continuing.',
+        );
+        return;
+      }
+      setDocumentError('');
     }
     setStep((current) => Math.min(4, current + 1) as StepNumber);
   }
@@ -761,24 +778,31 @@ export function GeneralReimbursementClaimPage() {
       )}
 
       {step === 3 && (
-        <ReimbursementDocumentsStep
-          idPrefix="general-reimbursement"
-          categories={documentCategories}
-          selectedCategory={selectedCategory}
-          onCategoryChange={setSelectedCategory}
-          localDocuments={localDocuments}
-          uploadedDocuments={uploadedDocuments}
-          fileErrors={fileErrors}
-          uploadStatus={uploadStatus}
-          uploadErrors={uploadErrors}
-          uploadsEnabled={Boolean(session.client)}
-          onSelectFiles={selectFiles}
-          onUpload={(doc) => {
-            void uploadDocument(doc);
-          }}
-          onRemoveLocal={removeLocalDocument}
-          onRemoveUploaded={removeUploadedDocument}
-        />
+        <div className="space-y-4">
+          {documentError && (
+            <Alert title="Supporting document required" tone="danger" urgent>
+              <p>{documentError}</p>
+            </Alert>
+          )}
+          <ReimbursementDocumentsStep
+            idPrefix="general-reimbursement"
+            categories={documentCategories}
+            selectedCategory={selectedCategory}
+            onCategoryChange={setSelectedCategory}
+            localDocuments={localDocuments}
+            uploadedDocuments={uploadedDocuments}
+            fileErrors={fileErrors}
+            uploadStatus={uploadStatus}
+            uploadErrors={uploadErrors}
+            uploadsEnabled={Boolean(session.client)}
+            onSelectFiles={selectFiles}
+            onUpload={(doc) => {
+              void uploadDocument(doc);
+            }}
+            onRemoveLocal={removeLocalDocument}
+            onRemoveUploaded={removeUploadedDocument}
+          />
+        </div>
       )}
 
       {step === 4 && (
@@ -909,7 +933,12 @@ export function GeneralReimbursementClaimPage() {
           <Button
             variant="success"
             pending={submitBusy}
-            disabled={!canPersist || !declarationAccepted}
+            disabled={
+              !canPersist ||
+              !declarationAccepted ||
+              uploadedDocuments.length === 0 ||
+              localDocuments.length > 0
+            }
             onClick={() => {
               void submitApplication();
             }}
