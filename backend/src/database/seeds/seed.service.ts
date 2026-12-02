@@ -38,6 +38,8 @@ export class SeedService implements OnApplicationBootstrap {
     await this.seedUsers(departments);
     const requestType = await this.seedRequestTypes();
     await this.seedWorkflowTemplates(requestType);
+    const examDutyType = await this.seedExaminationDutyRequestType();
+    await this.seedExaminationDutyWorkflowTemplate(examDutyType);
     const generalReimbursementType = await this.seedGeneralReimbursementRequestType();
     await this.seedGeneralReimbursementWorkflowTemplate(generalReimbursementType);
     await this.seedCourseModules(departments);
@@ -232,6 +234,80 @@ export class SeedService implements OnApplicationBootstrap {
               order: 4,
               stageKey: 'FINANCIAL_OFFICE',
               stageName: 'Financial Office Audit & Rate Certification',
+              requiredRole: UserRole.FINANCIAL_OFFICER,
+            },
+            {
+              order: 5,
+              stageKey: 'ASSISTANT_BURSAR',
+              stageName: 'Assistant Bursar Payout Authorization & Settlement',
+              requiredRole: UserRole.ASSISTANT_BURSAR,
+            },
+          ],
+          isActive: true,
+        }),
+      );
+      this.logger.log(`Seeded 6-Stage WorkflowTemplate v1 for ${requestType.code}`);
+    }
+  }
+
+  private async seedExaminationDutyRequestType(): Promise<RequestType> {
+    const code = 'EXAMINATION_DUTY';
+    let reqType = await this.requestTypeRepo.findOne({ where: { code } });
+    if (!reqType) {
+      reqType = await this.requestTypeRepo.save(
+        this.requestTypeRepo.create({
+          code,
+          name: 'Examination Duty Reimbursement Claim',
+          description:
+            'Claim remuneration for invigilation, hall supervision, and examination duty sessions.',
+          isActive: true,
+        }),
+      );
+      this.logger.log(`Seeded RequestType: ${reqType.code}`);
+    }
+    return reqType;
+  }
+
+  private async seedExaminationDutyWorkflowTemplate(requestType: RequestType) {
+    const template = await this.workflowTemplateRepo.findOne({
+      where: { requestTypeId: requestType.id, version: 1 },
+    });
+
+    if (!template) {
+      await this.workflowTemplateRepo.save(
+        this.workflowTemplateRepo.create({
+          requestTypeId: requestType.id,
+          version: 1,
+          stages: [
+            {
+              order: 0,
+              stageKey: 'SUBMISSION',
+              stageName: 'Lecturer Submission',
+              requiredRole: UserRole.LECTURER,
+            },
+            {
+              order: 1,
+              stageKey: 'HEAD_OF_DEPARTMENT',
+              stageName: 'Head of the Department Recommendation',
+              requiredRole: UserRole.HOD,
+              isDepartmentScoped: true,
+            },
+            {
+              order: 2,
+              stageKey: 'DEAN',
+              stageName: 'Dean Faculty Approval',
+              requiredRole: UserRole.DEAN,
+            },
+            {
+              order: 3,
+              stageKey: 'EXAMINATION_OFFICE',
+              stageName: 'Examination Office Checking & Verification',
+              requiredRole: UserRole.EXAMINATION_OFFICER,
+            },
+            {
+              order: 4,
+              stageKey: 'FINANCIAL_OFFICE',
+              stageName: 'Financial Office Audit & Verification',
               requiredRole: UserRole.FINANCIAL_OFFICER,
             },
             {

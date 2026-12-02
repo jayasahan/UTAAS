@@ -14,11 +14,13 @@ import { AdminModule } from '../admin/admin.module';
 import { FeeCalculationService } from './services/fee-calculation.service';
 import { TrackingNumberService } from './services/tracking-number.service';
 import { PaperMarkingClaimService } from './services/paper-marking-claim.service';
+import { ExaminationDutyClaimService } from './services/examination-duty-claim.service';
 import { GeneralReimbursementClaimService } from './services/general-reimbursement-claim.service';
 import { WorkflowStateMachineService } from './services/workflow-state-machine.service';
 import { TrackingHistoryService } from './services/tracking-history.service';
 import { ExamPaperStructureService } from './services/exam-paper-structure.service';
 import { PaperMarkingController } from './controllers/paper-marking.controller';
+import { ExaminationDutyController } from './controllers/examination-duty.controller';
 import { GeneralReimbursementController } from './controllers/general-reimbursement.controller';
 import { WorkflowController } from './controllers/workflow.controller';
 import { TrackingHistoryController } from './controllers/tracking-history.controller';
@@ -42,6 +44,7 @@ import { DocumentsController } from './controllers/documents.controller';
   ],
   controllers: [
     PaperMarkingController,
+    ExaminationDutyController,
     GeneralReimbursementController,
     WorkflowController,
     TrackingHistoryController,
@@ -51,6 +54,7 @@ import { DocumentsController } from './controllers/documents.controller';
     FeeCalculationService,
     TrackingNumberService,
     PaperMarkingClaimService,
+    ExaminationDutyClaimService,
     GeneralReimbursementClaimService,
     WorkflowStateMachineService,
     TrackingHistoryService,
@@ -60,6 +64,7 @@ import { DocumentsController } from './controllers/documents.controller';
     FeeCalculationService,
     TrackingNumberService,
     PaperMarkingClaimService,
+    ExaminationDutyClaimService,
     GeneralReimbursementClaimService,
     WorkflowStateMachineService,
     TrackingHistoryService,
