@@ -103,6 +103,7 @@ export class TrackingHistoryService {
     return {
       trackingNumber: request.trackingNumber,
       requestType: request.requestType?.name || 'Examination Payment Claim',
+      requestTypeCode: request.requestType?.code || 'PAPER_MARKING',
       status: request.status,
       totalAmount: Number(request.totalAmount),
       returningOfficerId: request.returningOfficerId,
@@ -169,6 +170,7 @@ export class TrackingHistoryService {
         id: r.id,
         trackingNumber: r.trackingNumber,
         requestType: r.requestType?.name || 'Paper Setting & Marking Claim',
+        requestTypeCode: r.requestType?.code || 'PAPER_MARKING',
         status: r.status,
         currentStageKey: r.currentStageKey,
         totalAmount: Number(r.totalAmount),
@@ -255,6 +257,7 @@ export class TrackingHistoryService {
         id: r.id,
         trackingNumber: r.trackingNumber,
         requestType: r.requestType?.name,
+        requestTypeCode: r.requestType?.code || 'PAPER_MARKING',
         applicantName: r.applicant?.fullName,
         applicantEmail: r.applicant?.email,
         departmentCode: r.applicant?.department?.code || null,

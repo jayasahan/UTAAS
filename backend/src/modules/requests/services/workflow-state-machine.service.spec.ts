@@ -687,5 +687,116 @@ describe('WorkflowStateMachineService', () => {
         }),
       ).rejects.toThrow('is not awaiting correction');
     });
+
+    it('should recalculate expenses and preserve documents when resubmitting a general reimbursement claim', async () => {
+      const request = createSampleRequest('LECTURER_CORRECTION', RequestStatus.RETURNED_FOR_CORRECTION);
+      request.requestType = { code: 'GENERAL_REIMBURSEMENT', name: 'General Reimbursement Claim' } as any;
+      request.returningOfficerId = mockHod.id;
+      request.formData = {
+        expenses: [{ date: '2026-11-10', description: 'Old travel', amount: 1000 }],
+        supportingDocuments: [{ name: 'receipt.pdf', url: '/api/v1/requests/documents/r1.pdf', documentType: 'RECEIPT' }],
+      };
+
+      mockDataSource.transaction.mockImplementation(async (cb) => {
+        const mockManager = {
+          findOne: jest.fn().mockImplementation((entity) => {
+            if (entity === Request) return Promise.resolve(request);
+            if (entity === User) return Promise.resolve(mockHod);
+            return null;
+          }),
+          save: jest.fn().mockImplementation((entity, val) => Promise.resolve(val)),
+          create: jest.fn().mockImplementation((entity, val) => val),
+        };
+        return await cb(mockManager);
+      });
+
+      const updated = await service.executeTransition(request.id, mockApplicant, {
+        action: WorkflowActionType.RESUBMIT,
+        comments: 'Corrected receipt amounts',
+        updatedFormData: {
+          expenses: [
+            { date: '2026-11-10', description: 'Bus fare', amount: 1250.5 },
+            { date: '2026-11-11', description: 'Stationery', amount: 749.5 },
+          ],
+        },
+      });
+
+      expect(updated.totalAmount).toBe(2000);
+      expect(updated.formData.calculation).toEqual({ totalAmount: 2000, entriesCount: 2 });
+      expect(updated.formData.supportingDocuments).toHaveLength(1);
+      expect(updated.status).toBe(RequestStatus.UNDER_REVIEW);
+      expect(updated.currentStageKey).toBe('HEAD_OF_DEPARTMENT');
+    });
+
+    it('should validate duty time ranges and recalculate total when resubmitting an examination duty claim', async () => {
+      const request = createSampleRequest('LECTURER_CORRECTION', RequestStatus.RETURNED_FOR_CORRECTION);
+      request.requestType = { code: 'EXAMINATION_DUTY', name: 'Examination Duty Reimbursement Claim' } as any;
+      request.returningOfficerId = mockHod.id;
+      request.formData = {
+        duties: [
+          {
+            date: '2026-11-20',
+            duty: 'EC5060 Invigilation',
+            startTime: '09:00',
+            endTime: '12:00',
+            amount: 1500,
+            dutyType: 'Invigilator',
+          },
+        ],
+      };
+
+      mockDataSource.transaction.mockImplementation(async (cb) => {
+        const mockManager = {
+          findOne: jest.fn().mockImplementation((entity) => {
+            if (entity === Request) return Promise.resolve(request);
+            if (entity === User) return Promise.resolve(mockHod);
+            return null;
+          }),
+          save: jest.fn().mockImplementation((entity, val) => Promise.resolve(val)),
+          create: jest.fn().mockImplementation((entity, val) => val),
+        };
+        return await cb(mockManager);
+      });
+
+      await expect(
+        service.executeTransition(request.id, mockApplicant, {
+          action: WorkflowActionType.RESUBMIT,
+          comments: 'Bad times',
+          updatedFormData: {
+            duties: [
+              {
+                date: '2026-11-20',
+                duty: 'EC5060 Invigilation',
+                startTime: '14:00',
+                endTime: '12:00',
+                amount: 1500,
+                dutyType: 'Invigilator',
+              },
+            ],
+          },
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      const updated = await service.executeTransition(request.id, mockApplicant, {
+        action: WorkflowActionType.RESUBMIT,
+        comments: 'Corrected duty session',
+        updatedFormData: {
+          duties: [
+            {
+              date: '2026-11-20',
+              duty: 'EC5060 Invigilation',
+              startTime: '09:00',
+              endTime: '12:00',
+              amount: 2250,
+              dutyType: 'Chief Invigilator',
+            },
+          ],
+        },
+      });
+
+      expect(updated.totalAmount).toBe(2250);
+      expect(updated.formData.calculation).toEqual({ totalAmount: 2250, entriesCount: 1 });
+      expect(updated.status).toBe(RequestStatus.UNDER_REVIEW);
+    });
   });
 });

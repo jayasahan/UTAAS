@@ -45,7 +45,7 @@ export class WorkflowStateMachineService {
     return await this.dataSource.transaction(async (manager) => {
       const request = await manager.findOne(Request, {
         where: { id: requestId },
-        relations: ['applicant', 'applicant.department', 'workflowTemplate', 'stageHistory'],
+        relations: ['applicant', 'applicant.department', 'requestType', 'workflowTemplate', 'stageHistory'],
         order: {
           stageHistory: {
             stageOrder: 'ASC',
@@ -461,6 +461,27 @@ export class WorkflowStateMachineService {
     await manager.save(AuditEvent, audit);
   }
   private applyAndRecalculateFormData(request: Request, updatedFormData: Record<string, any>) {
+    const typeCode = request.requestType?.code;
+    const isGeneralReimbursement =
+      typeCode === 'GENERAL_REIMBURSEMENT' ||
+      (!typeCode &&
+        (Array.isArray(updatedFormData?.expenses) || Array.isArray(request.formData?.expenses)));
+    const isExaminationDuty =
+      !isGeneralReimbursement &&
+      (typeCode === 'EXAMINATION_DUTY' ||
+        (!typeCode &&
+          (Array.isArray(updatedFormData?.duties) || Array.isArray(request.formData?.duties))));
+
+    if (isGeneralReimbursement) {
+      this.applyGeneralReimbursementFormData(request, updatedFormData);
+      return;
+    }
+
+    if (isExaminationDuty) {
+      this.applyExaminationDutyFormData(request, updatedFormData);
+      return;
+    }
+
     const allowedFields = [
       'personal',
       'metadata',
@@ -512,5 +533,122 @@ export class WorkflowStateMachineService {
       feeCalculation,
     };
     request.totalAmount = feeCalculation.totalAmount;
+  }
+
+  private applyGeneralReimbursementFormData(
+    request: Request,
+    updatedFormData: Record<string, any>,
+  ) {
+    const allowedFields = ['personal', 'expenses', 'supportingDocuments', 'declaration', 'comments'];
+    const sanitizedUpdates: Record<string, any> = {};
+    for (const key of Object.keys(updatedFormData || {})) {
+      if (allowedFields.includes(key)) {
+        sanitizedUpdates[key] = updatedFormData[key];
+      }
+    }
+
+    const updatedPersonal = sanitizedUpdates.personal || request.formData?.personal || {};
+    const updatedExpenses =
+      sanitizedUpdates.expenses !== undefined
+        ? sanitizedUpdates.expenses
+        : request.formData?.expenses || [];
+
+    if (!Array.isArray(updatedExpenses) || updatedExpenses.length === 0) {
+      throw new BadRequestException('At least one expense entry is required');
+    }
+
+    let totalCents = 0;
+    for (const entry of updatedExpenses) {
+      const amt = Number(entry?.amount ?? 0);
+      if (!Number.isFinite(amt) || amt < 0) {
+        throw new BadRequestException('Expense amount must be a non-negative number');
+      }
+      totalCents += Math.round(amt * 100);
+    }
+
+    const totalAmount = Number((totalCents / 100).toFixed(2));
+    if (totalAmount <= 0) {
+      throw new BadRequestException(
+        'Invalid claim: Total reimbursement amount must be greater than zero.',
+      );
+    }
+
+    const preservedDocuments =
+      sanitizedUpdates.supportingDocuments !== undefined
+        ? sanitizedUpdates.supportingDocuments
+        : request.formData?.supportingDocuments || [];
+
+    const calculation = { totalAmount, entriesCount: updatedExpenses.length };
+
+    request.formData = {
+      ...request.formData,
+      ...sanitizedUpdates,
+      personal: updatedPersonal,
+      expenses: updatedExpenses,
+      supportingDocuments: preservedDocuments,
+      calculation,
+    };
+    request.totalAmount = totalAmount;
+  }
+
+  private applyExaminationDutyFormData(
+    request: Request,
+    updatedFormData: Record<string, any>,
+  ) {
+    const allowedFields = ['personal', 'duties', 'supportingDocuments', 'declaration', 'comments'];
+    const sanitizedUpdates: Record<string, any> = {};
+    for (const key of Object.keys(updatedFormData || {})) {
+      if (allowedFields.includes(key)) {
+        sanitizedUpdates[key] = updatedFormData[key];
+      }
+    }
+
+    const updatedPersonal = sanitizedUpdates.personal || request.formData?.personal || {};
+    const updatedDuties =
+      sanitizedUpdates.duties !== undefined
+        ? sanitizedUpdates.duties
+        : request.formData?.duties || [];
+
+    if (!Array.isArray(updatedDuties) || updatedDuties.length === 0) {
+      throw new BadRequestException('At least one examination duty entry is required');
+    }
+
+    let totalCents = 0;
+    for (const entry of updatedDuties) {
+      const amt = Number(entry?.amount ?? 0);
+      if (!Number.isFinite(amt) || amt < 0) {
+        throw new BadRequestException('Duty payment amount must be a non-negative number');
+      }
+      if (entry?.startTime && entry?.endTime && entry.endTime <= entry.startTime) {
+        throw new BadRequestException(
+          `Duty end time (${entry.endTime}) must be after start time (${entry.startTime})`,
+        );
+      }
+      totalCents += Math.round(amt * 100);
+    }
+
+    const totalAmount = Number((totalCents / 100).toFixed(2));
+    if (totalAmount <= 0) {
+      throw new BadRequestException(
+        'Invalid claim: Total examination duty amount must be greater than zero.',
+      );
+    }
+
+    const preservedDocuments =
+      sanitizedUpdates.supportingDocuments !== undefined
+        ? sanitizedUpdates.supportingDocuments
+        : request.formData?.supportingDocuments || [];
+
+    const calculation = { totalAmount, entriesCount: updatedDuties.length };
+
+    request.formData = {
+      ...request.formData,
+      ...sanitizedUpdates,
+      personal: updatedPersonal,
+      duties: updatedDuties,
+      supportingDocuments: preservedDocuments,
+      calculation,
+    };
+    request.totalAmount = totalAmount;
   }
 }
