@@ -9,6 +9,9 @@ import { NewRequestPage } from './pages/NewRequestPage';
 import { RequestDetailPage } from './pages/RequestDetailPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { DesignSystemPage } from './pages/DesignSystemPage';
+import { PaperMarkingClaimPage } from './features/paper-marking/PaperMarkingClaimPage';
+import { GeneralReimbursementClaimPage } from './features/general-reimbursement/GeneralReimbursementClaimPage';
+import { ExaminationDutyClaimPage } from './features/examination-duty/ExaminationDutyClaimPage';
 import { OfficerPortalLayout } from './features/officer-queue/OfficerPortalLayout';
 import { OfficerQueuePage } from './features/officer-queue/OfficerQueuePage';
 import { OfficerDashboardPage } from './features/officer-dashboard/OfficerDashboardPage';
@@ -88,6 +91,18 @@ export default function App() {
         <Route index element={<DashboardPage />} />
         <Route path="requests" element={<ApplicationsPage />} />
         <Route path="requests/new" element={<NewRequestPage />} />
+        <Route
+          path="requests/new/paper-marking"
+          element={<PaperMarkingClaimPage />}
+        />
+        <Route
+          path="requests/new/general-reimbursement"
+          element={<GeneralReimbursementClaimPage />}
+        />
+        <Route
+          path="requests/new/examination-duty"
+          element={<ExaminationDutyClaimPage />}
+        />
         <Route path="requests/:requestId" element={<RequestDetailPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>

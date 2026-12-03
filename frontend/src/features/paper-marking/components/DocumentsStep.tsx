@@ -47,11 +47,12 @@ export function DocumentsStep({
         Supporting documents
       </h2>
       <p>
-        Select PDF, PNG, or JPEG evidence, then upload each file to the
-        authenticated backend. Upload confirmation is separate from saving or
+        Supporting documents are optional for this form — you can continue to
+        review without uploading files. If you add PDF, PNG, or JPEG evidence,
+        upload each selected file to the authenticated backend before
         {correctionMode
           ? ' resubmitting this returned request.'
-          : ' submitting the claim.'}
+          : ' saving or submitting the claim.'}
       </p>
       <Select
         label="Document category"

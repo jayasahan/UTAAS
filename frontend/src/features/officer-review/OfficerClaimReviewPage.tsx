@@ -304,18 +304,20 @@ export function OfficerClaimReviewPage() {
             downloadingFilename={downloadingFilename}
             downloadError={downloadError}
           />
-          {reviewerRole === 'HOD' && detail.data && (
-            <RequestPaperStructure
-              formData={detail.data.formData}
-              status={detail.data.status}
-              currentStageKey={detail.data.currentStageKey}
-              applicantDepartmentCode={
-                detail.data.applicant?.department?.code ?? null
-              }
-              viewerProfile={profile ?? null}
-              onUpdated={retry}
-            />
-          )}
+          {reviewerRole === 'HOD' &&
+            detail.data &&
+            reviewResult.review.claimKind === 'paper-marking' && (
+              <RequestPaperStructure
+                formData={detail.data.formData}
+                status={detail.data.status}
+                currentStageKey={detail.data.currentStageKey}
+                applicantDepartmentCode={
+                  detail.data.applicant?.department?.code ?? null
+                }
+                viewerProfile={profile ?? null}
+                onUpdated={retry}
+              />
+            )}
         </div>
       ) : (
         <>

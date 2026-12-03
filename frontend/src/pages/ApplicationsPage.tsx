@@ -9,6 +9,7 @@ import {
   decodeRequestPage,
   type RequestListItem,
 } from '../features/requests/contracts';
+import { draftResumeHref } from '../features/requests/requestTypes';
 import { useRequestResource } from '../features/requests/useRequestResource';
 
 const pageSize = 10;
@@ -101,13 +102,18 @@ export function ApplicationsPage() {
                     <Link
                       to={
                         item.status === 'DRAFT'
-                          ? `/requests/new?draftId=${encodeURIComponent(item.id)}`
+                          ? draftResumeHref(item)
                           : `/requests/${encodeURIComponent(item.id)}`
                       }
                       className="font-semibold text-action underline"
                     >
                       {item.status === 'DRAFT' ? 'Resume draft' : title(item)}
                     </Link>
+                    {item.status === 'DRAFT' && (
+                      <p className="mt-0.5 text-xs text-muted">
+                        {item.requestType}
+                      </p>
+                    )}
                   </TableCell>
                   <TableCell>{item.trackingNumber}</TableCell>
                   <TableCell>

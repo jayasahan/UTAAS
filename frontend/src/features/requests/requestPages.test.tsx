@@ -271,4 +271,82 @@ describe('authenticated request pages', () => {
       ),
     ).toEqual(['1', '2', '1']);
   });
+
+  it('renders expense particulars instead of paper structure for general reimbursement claims', async () => {
+    const detail = {
+      id: requestId,
+      trackingNumber: 'UT-2026-GR2',
+      status: 'UNDER_REVIEW',
+      currentStageKey: 'HEAD_OF_DEPARTMENT',
+      totalAmount: 3200,
+      formData: {
+        personal: {
+          fullName: 'Dr. Hansana H.A.J.',
+          designation: 'Senior Lecturer (Grade II)',
+          department: 'EIE',
+          staffId: 'ENG/AC/0101',
+        },
+        expenses: [
+          {
+            id: '1',
+            date: '2026-11-15',
+            description: 'Workshop registration fee',
+            category: 'Workshop / Seminar Registration',
+            receiptNumber: 'INV-42',
+            amount: 3200,
+          },
+        ],
+        supportingDocuments: [
+          {
+            name: 'workshop-receipt.pdf',
+            url: '/api/v1/requests/documents/staff-1__workshop-receipt.pdf',
+            documentType: 'RECEIPT',
+          },
+        ],
+      },
+      createdAt: '2026-11-15T10:00:00.000Z',
+    };
+    const tracking = {
+      trackingNumber: 'UT-2026-GR2',
+      requestType: 'General Reimbursement Claim',
+      status: 'UNDER_REVIEW',
+      totalAmount: 3200,
+      returningOfficerId: null,
+      currentStage: {
+        key: 'HEAD_OF_DEPARTMENT',
+        name: 'Head of the Department Recommendation',
+        order: 1,
+        assignedRole: 'HOD',
+      },
+      stages: [],
+    };
+    const history = {
+      requestId,
+      trackingNumber: 'UT-2026-GR2',
+      events: [],
+    };
+    const fetcher = vi.fn((input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith(`/requests/paper-marking/${requestId}`))
+        return Promise.resolve(ok(detail));
+      if (url.endsWith(`/requests/${requestId}/tracking`))
+        return Promise.resolve(ok(tracking));
+      if (url.endsWith(`/requests/${requestId}/history`))
+        return Promise.resolve(ok(history));
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetcher);
+
+    renderWithSession(
+      <Routes>
+        <Route path="/requests/:requestId" element={<RequestDetailPage />} />
+      </Routes>,
+      `/requests/${requestId}`,
+    );
+
+    expect(await screen.findByText('Expense particulars')).toBeInTheDocument();
+    expect(screen.getByText('Workshop registration fee')).toBeInTheDocument();
+    expect(screen.getByText('INV-42')).toBeInTheDocument();
+    expect(screen.getByText('workshop-receipt.pdf')).toBeInTheDocument();
+  });
 });

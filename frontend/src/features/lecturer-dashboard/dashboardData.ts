@@ -1,4 +1,5 @@
 import type { RequestListItem } from '../requests/contracts';
+import { draftResumeHref } from '../requests/requestTypes';
 
 export interface RecentStatusCounts {
   pending: number;
@@ -37,8 +38,7 @@ export function recentRequestTitle(item: RequestListItem): string {
 }
 
 export function requestHref(item: RequestListItem): string {
-  if (item.status === 'DRAFT')
-    return '/requests/new?draftId=' + encodeURIComponent(item.id);
+  if (item.status === 'DRAFT') return draftResumeHref(item);
   return '/requests/' + encodeURIComponent(item.id);
 }
 

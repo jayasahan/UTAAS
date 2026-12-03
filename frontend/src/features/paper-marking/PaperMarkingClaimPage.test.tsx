@@ -327,12 +327,6 @@ describe('paper-marking claim UI', () => {
     authenticatedPage();
     await personal(user);
     await payment(user);
-    await user.click(
-      screen.getByRole('button', { name: 'Review application →' }),
-    );
-    expect(
-      screen.getByLabelText('Select supporting documents'),
-    ).toHaveAttribute('aria-invalid', 'true');
     const file = new File(['content'], 'letter.pdf', {
       type: 'application/pdf',
       lastModified: 123,
@@ -530,5 +524,45 @@ describe('paper-marking claim UI', () => {
         name: 'Uploaded supporting documents (1)',
       }),
     ).toBeVisible();
+  });
+
+  it('allows advancing past Step 3 and submitting a paper marking claim without uploading supporting documents', async () => {
+    const user = userEvent.setup({ delay: null });
+    const client = authenticatedClient();
+    authenticatedPage(client);
+    await screen.findByDisplayValue('Verified Lecturer');
+    await personal(user);
+    await payment(user);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Review application →' }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Review & Submit' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('No supporting documents attached (optional).'),
+    ).toBeVisible();
+
+    await user.click(screen.getByLabelText(/I declare/));
+    const submitButton = screen.getByRole('button', {
+      name: 'Submit Application',
+    });
+    expect(submitButton).toBeEnabled();
+    await user.click(submitButton);
+
+    expect(
+      await screen.findByText(
+        /Request details destination: submitted-claim-id/,
+      ),
+    ).toBeVisible();
+    const submitCall = vi
+      .mocked(client.post)
+      .mock.calls.find(([path]) => path === '/requests/paper-marking/submit');
+    expect(submitCall).toBeDefined();
+    expect(
+      (submitCall?.[1] as { supportingDocuments: unknown[] })
+        .supportingDocuments,
+    ).toEqual([]);
   });
 });

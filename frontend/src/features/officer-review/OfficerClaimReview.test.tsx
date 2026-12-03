@@ -438,4 +438,79 @@ describe('Officer Claim Review', () => {
     );
     expect(onDownload).toHaveBeenCalledWith(document);
   });
+
+  it('renders expense particulars and hides academic/paper sections for general reimbursement claims', () => {
+    render(
+      <MemoryRouter>
+        <OfficerClaimReviewView
+          review={{
+            ...syntheticOfficerReview,
+            requestType: 'General Reimbursement Claim',
+            claimKind: 'general-reimbursement',
+            totalAmount: 4500.5,
+            papers: [],
+            feeLines: [],
+            expenses: [
+              {
+                date: '2026-11-15',
+                description: 'Lab consumables for project',
+                category: 'Laboratory & Consumables',
+                receiptNumber: 'INV-2026-019',
+                amount: 4500.5,
+              },
+            ],
+            duties: [],
+            comments: 'Approved lab purchase',
+          }}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Expense Particulars' }),
+    ).toBeVisible();
+    expect(screen.getByText('Lab consumables for project')).toBeVisible();
+    expect(screen.getByText('INV-2026-019')).toBeVisible();
+    expect(screen.getByText('Approved lab purchase')).toBeVisible();
+    expect(screen.queryByText('Academic information')).toBeNull();
+    expect(screen.queryByText('Paper Setting & Marking Details')).toBeNull();
+  });
+
+  it('renders examination duty particulars for examination duty claims', () => {
+    render(
+      <MemoryRouter>
+        <OfficerClaimReviewView
+          review={{
+            ...syntheticOfficerReview,
+            requestType: 'Examination Duty Reimbursement Claim',
+            claimKind: 'examination-duty',
+            totalAmount: 1500,
+            papers: [],
+            feeLines: [],
+            expenses: [],
+            duties: [
+              {
+                date: '2026-11-20',
+                duty: 'EC5060 Hall A Invigilation',
+                startTime: '09:00',
+                endTime: '12:00',
+                dutyType: 'Chief Invigilator',
+                remarks: 'Morning session',
+                amount: 1500,
+              },
+            ],
+            comments: null,
+          }}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Examination Duty Particulars' }),
+    ).toBeVisible();
+    expect(screen.getByText('EC5060 Hall A Invigilation')).toBeVisible();
+    expect(screen.getByText('09:00–12:00')).toBeVisible();
+    expect(screen.getByText('Chief Invigilator')).toBeVisible();
+    expect(screen.queryByText('Academic information')).toBeNull();
+  });
 });
