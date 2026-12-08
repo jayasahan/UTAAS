@@ -380,9 +380,7 @@ describe('authenticated request pages', () => {
         },
         serviceDetails: {
           financialYear: '2026',
-          programme: '02',
-          project: '17',
-          expenditureItem: '1409 — Examination Duties',
+          position: 'Chief Hall Supervisor',
           examination: 'End Semester Examination — Semester 5',
           examinationCentreHall: 'Faculty of Engineering — Hall A',
           dutyPerformed: 'Hall Supervisor',
@@ -447,7 +445,7 @@ describe('authenticated request pages', () => {
     expect(
       screen.getByText('Faculty of Engineering, Hapugala, Galle'),
     ).toBeInTheDocument();
-    expect(screen.getByText('1409 — Examination Duties')).toBeInTheDocument();
+    expect(screen.getByText('Chief Hall Supervisor')).toBeInTheDocument();
     expect(
       screen.getByText('End Semester Examination — Semester 5'),
     ).toBeInTheDocument();

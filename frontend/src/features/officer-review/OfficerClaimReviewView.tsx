@@ -55,9 +55,7 @@ const voucherDetailFields = [
 ] as const;
 const serviceDetailFields = [
   ['Financial year', 'financialYear'],
-  ['Programme', 'programme'],
-  ['Project', 'project'],
-  ['Expenditure item', 'expenditureItem'],
+  ['Position', 'position'],
   ['Examination', 'examination'],
   ['Examination centre / hall', 'examinationCentreHall'],
   ['Examination duty performed', 'dutyPerformed'],

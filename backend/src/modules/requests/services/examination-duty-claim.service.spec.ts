@@ -93,9 +93,7 @@ describe('ExaminationDutyClaimService', () => {
   it('should save a new draft and compute totalAmount server-side', async () => {
     const serviceDetails = {
       financialYear: '2026',
-      programme: '02',
-      project: '17',
-      expenditureItem: '1409 — Examination Duties',
+      position: 'Hall Supervisor',
       examination: 'End Semester Examination — Semester 5 (2025/2026)',
       examinationCentreHall: 'Faculty of Engineering — Hall A',
       dutyPerformed: 'Invigilator',
@@ -153,9 +151,7 @@ describe('ExaminationDutyClaimService', () => {
   it('should submit a valid examination duty claim and route to HEAD_OF_DEPARTMENT', async () => {
     const serviceDetails = {
       financialYear: '2026',
-      programme: '02',
-      project: '17',
-      expenditureItem: '1409 — Examination Duties',
+      position: 'Hall Supervisor',
       examination: 'End Semester Examination — Semester 5 (2025/2026)',
       examinationCentreHall: 'Faculty of Engineering — Hall A',
       dutyPerformed: 'Hall Supervisor',

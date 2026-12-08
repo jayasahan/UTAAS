@@ -14,9 +14,7 @@ import {
 
 export interface ExaminationDutyServiceDetails {
   financialYear: string;
-  programme: string;
-  project: string;
-  expenditureItem: string;
+  position: string;
   examination: string;
   examinationCentreHall: string;
   dutyPerformed: string;
@@ -46,9 +44,6 @@ export const DEFAULT_EXAM_DUTY_FINANCIAL_YEARS: readonly string[] = [
   '2024',
   '2023',
 ];
-
-export const DEFAULT_EXAM_DUTY_PROGRAMME = '02';
-export const DEFAULT_EXAM_DUTY_PROJECT = '17';
 
 export const DEFAULT_SERVICE_ROLES: readonly string[] = [
   'Hall Supervisor',
@@ -93,9 +88,7 @@ export const DEFAULT_EXAM_DUTY_DOCUMENT_CATEGORIES: readonly DocumentCategoryOpt
 export function emptyServiceDetails(): ExaminationDutyServiceDetails {
   return {
     financialYear: '',
-    programme: DEFAULT_EXAM_DUTY_PROGRAMME,
-    project: DEFAULT_EXAM_DUTY_PROJECT,
-    expenditureItem: '',
+    position: '',
     examination: '',
     examinationCentreHall: '',
     dutyPerformed: '',
@@ -216,9 +209,7 @@ export function validateExaminationDutyServiceDetails(
   details: ExaminationDutyServiceDetails,
 ): string | null {
   if (!details.financialYear.trim()) return 'Enter the financial year.';
-  if (!details.programme.trim()) return 'Enter the programme.';
-  if (!details.project.trim()) return 'Enter the project.';
-  if (!details.expenditureItem.trim()) return 'Enter the expenditure item.';
+  if (!details.position.trim()) return 'Enter the position.';
   if (!details.examination.trim()) return 'Enter the examination.';
   if (!details.examinationCentreHall.trim())
     return 'Enter the examination centre / hall.';
@@ -232,9 +223,7 @@ function normalizeServiceDetails(
 ): ExaminationDutyServiceDetails {
   return {
     financialYear: details.financialYear.trim(),
-    programme: details.programme.trim(),
-    project: details.project.trim(),
-    expenditureItem: details.expenditureItem.trim(),
+    position: details.position.trim(),
     examination: details.examination.trim(),
     examinationCentreHall: details.examinationCentreHall.trim(),
     dutyPerformed: details.dutyPerformed.trim(),
@@ -252,9 +241,7 @@ export function restoreExamDutyServiceDetails(
       : {};
   return {
     financialYear: stringOrEmpty(raw.financialYear),
-    programme: stringOrEmpty(raw.programme),
-    project: stringOrEmpty(raw.project),
-    expenditureItem: stringOrEmpty(raw.expenditureItem),
+    position: stringOrEmpty(raw.position),
     examination: stringOrEmpty(raw.examination),
     examinationCentreHall: stringOrEmpty(raw.examinationCentreHall),
     dutyPerformed: stringOrEmpty(raw.dutyPerformed),
@@ -379,12 +366,7 @@ export function restoreExamDutyFormData(
   comments: string;
 } {
   const personal = restorePersonalInfo(formData);
-  const restoredService = restoreExamDutyServiceDetails(formData);
-  const serviceDetails: ExaminationDutyServiceDetails = {
-    ...restoredService,
-    programme: restoredService.programme || DEFAULT_EXAM_DUTY_PROGRAMME,
-    project: restoredService.project || DEFAULT_EXAM_DUTY_PROJECT,
-  };
+  const serviceDetails = restoreExamDutyServiceDetails(formData);
   const rawDuties = Array.isArray(formData.duties) ? formData.duties : [];
   const duties: ExaminationDutyEntry[] =
     rawDuties.length > 0

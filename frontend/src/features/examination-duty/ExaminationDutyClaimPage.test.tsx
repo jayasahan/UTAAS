@@ -128,11 +128,14 @@ describe('ExaminationDutyClaimPage', () => {
       screen.getByRole('button', { name: 'Next: Duty details' }),
     );
 
-    // Programme defaults to 02 and Project defaults to 17 per official form
-    expect(screen.getByLabelText(/^Programme/)).toHaveValue('02');
-    expect(screen.getByLabelText(/^Project/)).toHaveValue('17');
+    // Programme, Project, and Expenditure item should not appear on Examination Duty
+    expect(screen.queryByLabelText(/^Programme/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Project/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/^Expenditure item/),
+    ).not.toBeInTheDocument();
 
-    // Step 2 must block advancing until voucher & service details are completed
+    // Step 2 must block advancing until service details are completed
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('Enter the financial year.')).toBeInTheDocument();
     expect(
@@ -141,8 +144,8 @@ describe('ExaminationDutyClaimPage', () => {
 
     await user.type(screen.getByLabelText(/^Financial year/), '2026');
     await user.type(
-      screen.getByLabelText(/^Expenditure item/),
-      '1409 — Examination Duties',
+      screen.getByLabelText(/^Position/),
+      'Chief Hall Supervisor',
     );
     await user.type(
       screen.getByLabelText(/^Examination \*/),
@@ -205,7 +208,7 @@ describe('ExaminationDutyClaimPage', () => {
     expect(
       screen.getByText('Faculty of Engineering, Hapugala, Galle'),
     ).toBeInTheDocument();
-    expect(screen.getByText('1409 — Examination Duties')).toBeInTheDocument();
+    expect(screen.getByText('Chief Hall Supervisor')).toBeInTheDocument();
     expect(
       screen.getByText('End Semester Examination — Semester 5'),
     ).toBeInTheDocument();
@@ -232,9 +235,7 @@ describe('ExaminationDutyClaimPage', () => {
       personal?: { referenceTitle?: string; address?: string };
       serviceDetails?: {
         financialYear?: string;
-        programme?: string;
-        project?: string;
-        expenditureItem?: string;
+        position?: string;
         examination?: string;
         examinationCentreHall?: string;
         dutyPerformed?: string;
@@ -255,9 +256,7 @@ describe('ExaminationDutyClaimPage', () => {
     );
     expect(body.serviceDetails).toEqual({
       financialYear: '2026',
-      programme: '02',
-      project: '17',
-      expenditureItem: '1409 — Examination Duties',
+      position: 'Chief Hall Supervisor',
       examination: 'End Semester Examination — Semester 5',
       examinationCentreHall: 'Faculty of Engineering — Hall A',
       dutyPerformed: 'Hall Supervisor',
@@ -297,9 +296,7 @@ describe('ExaminationDutyClaimPage', () => {
               },
               serviceDetails: {
                 financialYear: '2026',
-                programme: '02',
-                project: '17',
-                expenditureItem: '1409 — Examination Duties',
+                position: 'Hall Supervisor',
                 examination: 'End Semester Examination — Semester 6',
                 examinationCentreHall: 'Faculty of Engineering — Hall B',
                 dutyPerformed: 'Invigilator',
@@ -337,11 +334,7 @@ describe('ExaminationDutyClaimPage', () => {
       screen.getByRole('button', { name: 'Next: Duty details' }),
     );
     expect(screen.getByLabelText(/^Financial year/)).toHaveValue('2026');
-    expect(screen.getByLabelText(/^Programme/)).toHaveValue('02');
-    expect(screen.getByLabelText(/^Project/)).toHaveValue('17');
-    expect(screen.getByLabelText(/^Expenditure item/)).toHaveValue(
-      '1409 — Examination Duties',
-    );
+    expect(screen.getByLabelText(/^Position/)).toHaveValue('Hall Supervisor');
     expect(screen.getByLabelText(/^Examination \*/)).toHaveValue(
       'End Semester Examination — Semester 6',
     );

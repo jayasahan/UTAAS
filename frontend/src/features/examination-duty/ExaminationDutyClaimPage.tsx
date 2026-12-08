@@ -169,6 +169,18 @@ export function ExaminationDutyClaimPage() {
         ]
       : []),
   ];
+  const positionOptions = [
+    ...serviceRoles.map((role) => ({ value: role, label: role })),
+    ...(serviceDetails.position &&
+    !serviceRoles.includes(serviceDetails.position)
+      ? [
+          {
+            value: serviceDetails.position,
+            label: serviceDetails.position,
+          },
+        ]
+      : []),
+  ];
   const serviceRoleOptions = [
     ...serviceRoles.map((role) => ({ value: role, label: role })),
     ...(serviceDetails.dutyPerformed &&
@@ -289,17 +301,9 @@ export function ExaminationDutyClaimPage() {
       serviceAttempted && !serviceDetails.financialYear.trim()
         ? 'Enter the financial year.'
         : undefined,
-    programme:
-      serviceAttempted && !serviceDetails.programme.trim()
-        ? 'Enter the programme.'
-        : undefined,
-    project:
-      serviceAttempted && !serviceDetails.project.trim()
-        ? 'Enter the project.'
-        : undefined,
-    expenditureItem:
-      serviceAttempted && !serviceDetails.expenditureItem.trim()
-        ? 'Enter the expenditure item.'
+    position:
+      serviceAttempted && !serviceDetails.position.trim()
+        ? 'Enter the position.'
         : undefined,
     examination:
       serviceAttempted && !serviceDetails.examination.trim()
@@ -458,16 +462,8 @@ export function ExaminationDutyClaimPage() {
           value: serviceDetails.financialYear,
         },
         {
-          id: 'examination-duty-programme',
-          value: serviceDetails.programme,
-        },
-        {
-          id: 'examination-duty-project',
-          value: serviceDetails.project,
-        },
-        {
-          id: 'examination-duty-expenditure-item',
-          value: serviceDetails.expenditureItem,
+          id: 'examination-duty-position',
+          value: serviceDetails.position,
         },
         {
           id: 'examination-duty-examination',
@@ -713,12 +709,12 @@ export function ExaminationDutyClaimPage() {
         <Card className="space-y-8">
           <fieldset className="min-w-0">
             <legend className="text-xl font-bold text-brand">
-              Voucher &amp; Examination Service Details
+              Examination Service Details
             </legend>
             <div className="mt-2 space-y-5">
               <p className="text-sm text-muted">
-                Enter the financial vote details and examination service record
-                (Hall Supervisor, Invigilator, Hall Attendant, Laboratory
+                Enter the financial year, position, and examination service
+                record (Hall Supervisor, Invigilator, Hall Attendant, Laboratory
                 Technician, Laboratory Attendant, or Laboratory Labourer).
               </p>
               <div className="grid gap-5 md:grid-cols-2">
@@ -735,48 +731,18 @@ export function ExaminationDutyClaimPage() {
                     : {})}
                   onChange={(val) => changeServiceDetail('financialYear', val)}
                 />
-                <Input
-                  id="examination-duty-programme"
-                  label="Programme"
+                <SelectableInput
+                  id="examination-duty-position"
+                  label="Position"
                   required
-                  maxLength={100}
-                  placeholder="e.g., 02"
-                  value={serviceDetails.programme}
-                  {...(serviceErrors.programme
-                    ? { error: serviceErrors.programme }
+                  maxLength={150}
+                  value={serviceDetails.position}
+                  options={positionOptions}
+                  placeholder="Select or enter position (e.g., Hall Supervisor)"
+                  {...(serviceErrors.position
+                    ? { error: serviceErrors.position }
                     : {})}
-                  onChange={(event) =>
-                    changeServiceDetail('programme', event.target.value)
-                  }
-                />
-                <Input
-                  id="examination-duty-project"
-                  label="Project"
-                  required
-                  maxLength={100}
-                  placeholder="e.g., 17"
-                  value={serviceDetails.project}
-                  {...(serviceErrors.project
-                    ? { error: serviceErrors.project }
-                    : {})}
-                  onChange={(event) =>
-                    changeServiceDetail('project', event.target.value)
-                  }
-                />
-                <Input
-                  id="examination-duty-expenditure-item"
-                  label="Expenditure item"
-                  required
-                  maxLength={200}
-                  placeholder="e.g., 1409 — Examination Duties"
-                  hint="Object code or vote item for this expenditure."
-                  value={serviceDetails.expenditureItem}
-                  {...(serviceErrors.expenditureItem
-                    ? { error: serviceErrors.expenditureItem }
-                    : {})}
-                  onChange={(event) =>
-                    changeServiceDetail('expenditureItem', event.target.value)
-                  }
+                  onChange={(val) => changeServiceDetail('position', val)}
                 />
                 <div className="md:col-span-2">
                   <SelectableInput
@@ -1110,15 +1076,7 @@ export function ExaminationDutyClaimPage() {
                 label="Financial year"
                 value={serviceDetails.financialYear}
               />
-              <SummaryValue
-                label="Programme"
-                value={serviceDetails.programme}
-              />
-              <SummaryValue label="Project" value={serviceDetails.project} />
-              <SummaryValue
-                label="Expenditure item"
-                value={serviceDetails.expenditureItem}
-              />
+              <SummaryValue label="Position" value={serviceDetails.position} />
               <div className="min-w-0 sm:col-span-2">
                 <dt className="text-sm text-muted">Examination</dt>
                 <dd className="mt-1 break-words text-ink">

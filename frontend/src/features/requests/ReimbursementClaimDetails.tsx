@@ -129,9 +129,7 @@ export function ReimbursementClaimDetails({
   const serviceFields = serviceDetails
     ? [
         ['Financial year', serviceDetails.financialYear],
-        ['Programme', serviceDetails.programme],
-        ['Project', serviceDetails.project],
-        ['Expenditure item', serviceDetails.expenditureItem],
+        ['Position', serviceDetails.position],
         ['Examination', serviceDetails.examination],
         ['Examination centre / hall', serviceDetails.examinationCentreHall],
         ['Examination duty performed', serviceDetails.dutyPerformed],

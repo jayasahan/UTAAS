@@ -506,9 +506,7 @@ describe('Officer Claim Review', () => {
             },
             serviceDetails: {
               financialYear: '2026',
-              programme: '02',
-              project: '17',
-              expenditureItem: '1409 — Examination Duties',
+              position: 'Chief Hall Supervisor',
               examination: 'End Semester Examination — Semester 5',
               examinationCentreHall: 'Faculty of Engineering — Hall A',
               dutyPerformed: 'Hall Supervisor',
@@ -540,7 +538,7 @@ describe('Officer Claim Review', () => {
       screen.getByText('Faculty of Engineering, Hapugala, Galle'),
     ).toBeVisible();
     expect(screen.getByText('Examination service details')).toBeVisible();
-    expect(screen.getByText('1409 — Examination Duties')).toBeVisible();
+    expect(screen.getByText('Chief Hall Supervisor')).toBeVisible();
     expect(
       screen.getByText('End Semester Examination — Semester 5'),
     ).toBeVisible();

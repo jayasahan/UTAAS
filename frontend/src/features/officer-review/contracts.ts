@@ -55,9 +55,7 @@ export interface ReviewVoucherDetails {
 
 export interface ReviewExamDutyServiceDetails {
   financialYear: string | null;
-  programme: string | null;
-  project: string | null;
-  expenditureItem: string | null;
+  position: string | null;
   examination: string | null;
   examinationCentreHall: string | null;
   dutyPerformed: string | null;
@@ -154,9 +152,7 @@ const voucherDetailKeys = [
 ] as const;
 const serviceDetailKeys = [
   'financialYear',
-  'programme',
-  'project',
-  'expenditureItem',
+  'position',
   'examination',
   'examinationCentreHall',
   'dutyPerformed',

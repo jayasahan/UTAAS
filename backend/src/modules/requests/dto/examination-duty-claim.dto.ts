@@ -23,28 +23,12 @@ export class ExaminationDutyServiceDetailsDto {
   financialYear?: string;
 
   @ApiPropertyOptional({
-    example: '02',
-    description: 'Programme code / name (වැඩ සටහන 02)',
+    example: 'Hall Supervisor',
+    description: 'Position / role in examination duty',
   })
   @IsOptional()
   @IsString()
-  programme?: string;
-
-  @ApiPropertyOptional({
-    example: '17',
-    description: 'Project code / name (ව්‍යාපෘතිය 17)',
-  })
-  @IsOptional()
-  @IsString()
-  project?: string;
-
-  @ApiPropertyOptional({
-    example: '1409 — Examination Duties',
-    description: 'Expenditure item / object code (වැය විෂය)',
-  })
-  @IsOptional()
-  @IsString()
-  expenditureItem?: string;
+  position?: string;
 
   @ApiPropertyOptional({
     example: 'End Semester Examination — Semester 5 (2025/2026)',
