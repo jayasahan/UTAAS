@@ -952,6 +952,16 @@ export function PaperMarkingClaimPage() {
                 }
                 onShareChange={claim.updatePaperShare}
                 quantityPresets={academicChoices.data?.quantityPresets}
+                paperTypes={academicChoices.data?.paperTypes}
+                structureExists={Boolean(paperStructure.data?.exists)}
+                registeredPaperType={
+                  paperStructure.data?.exists
+                    ? (paperStructure.data.paperStructure.paperType as
+                        | 'ESSAY'
+                        | 'MCQ'
+                        | 'COMBINED')
+                    : undefined
+                }
                 {...(verifiedRates ? { rates: verifiedRates } : {})}
                 errors={[...claim.errors, ...claim.quantityErrors]}
                 onChange={claim.updatePaper}

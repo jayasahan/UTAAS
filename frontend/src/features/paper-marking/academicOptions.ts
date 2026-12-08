@@ -7,6 +7,17 @@ export interface PaperDurationOption {
   rate: number;
 }
 
+export interface PaperTypeOption {
+  value: 'ESSAY' | 'MCQ' | 'COMBINED';
+  label: string;
+}
+
+export const DEFAULT_PAPER_TYPES: PaperTypeOption[] = [
+  { value: 'ESSAY', label: 'Essay Paper' },
+  { value: 'MCQ', label: 'MCQ Only' },
+  { value: 'COMBINED', label: 'MCQ + Essay (Combined)' },
+];
+
 export interface CourseModuleOption {
   code: string;
   title: string;
@@ -36,6 +47,8 @@ export interface QuantityPresets {
   scriptsMarked: string[];
   secondMarking: string[];
   assessmentCandidates: string[];
+  essayQuestions: string[];
+  mcqQuestions: string[];
 }
 
 export const DEFAULT_DESIGNATIONS = [
@@ -76,6 +89,8 @@ export const DEFAULT_QUANTITY_PRESETS: QuantityPresets = {
   scriptsMarked: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200'],
   secondMarking: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200'],
   assessmentCandidates: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200', '250', '300'],
+  essayQuestions: ['0', '1', '2', '3', '4', '5', '6', '8', '10'],
+  mcqQuestions: ['0', '10', '15', '20', '25', '30', '40', '50', '60'],
 };
 
 export interface AcademicOptions {
@@ -84,6 +99,7 @@ export interface AcademicOptions {
   degreeProgrammes: string[];
   examTypes: string[];
   examinerRoles: string[];
+  paperTypes: PaperTypeOption[];
   paperDurations: PaperDurationOption[];
   courseModules: CourseModuleOption[];
   coursesVerified: boolean;
@@ -219,8 +235,28 @@ export function decodeAcademicOptions(value: unknown): AcademicOptions {
         assessmentCandidates: Array.isArray(rawPresets.assessmentCandidates)
           ? choices(rawPresets.assessmentCandidates)
           : DEFAULT_QUANTITY_PRESETS.assessmentCandidates,
+        essayQuestions: Array.isArray(rawPresets.essayQuestions)
+          ? choices(rawPresets.essayQuestions)
+          : DEFAULT_QUANTITY_PRESETS.essayQuestions,
+        mcqQuestions: Array.isArray(rawPresets.mcqQuestions)
+          ? choices(rawPresets.mcqQuestions)
+          : DEFAULT_QUANTITY_PRESETS.mcqQuestions,
       }
     : DEFAULT_QUANTITY_PRESETS;
+
+  const paperTypes = Array.isArray(data.paperTypes)
+    ? data.paperTypes.map((ptVal) => {
+        const pt = record(ptVal);
+        const val = text(pt.value);
+        if (val !== 'ESSAY' && val !== 'MCQ' && val !== 'COMBINED') {
+          throw new Error('Invalid paper type');
+        }
+        return {
+          value: val as 'ESSAY' | 'MCQ' | 'COMBINED',
+          label: text(pt.label),
+        };
+      })
+    : DEFAULT_PAPER_TYPES;
 
   return {
     academicYears: choices(data.academicYears),
@@ -228,6 +264,7 @@ export function decodeAcademicOptions(value: unknown): AcademicOptions {
     degreeProgrammes: choices(data.degreeProgrammes),
     examTypes: choices(data.examTypes),
     examinerRoles: choices(data.examinerRoles),
+    paperTypes,
     paperDurations,
     courseModules,
     coursesVerified,

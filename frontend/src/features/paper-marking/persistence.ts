@@ -113,6 +113,46 @@ export function toDraftPayload(
     .map((paper) => ({
       id: paper.id,
       title: paper.title.trim(),
+      paperType: paper.paperType,
+      ...(paper.essayQuestionCount.trim() !== ''
+        ? {
+            essayQuestionCount: numberValue(
+              paper.essayQuestionCount,
+              'Essay questions',
+            ),
+          }
+        : {}),
+      ...(paper.mcqQuestionCount.trim() !== ''
+        ? {
+            mcqQuestionCount: numberValue(
+              paper.mcqQuestionCount,
+              'MCQ questions',
+            ),
+          }
+        : {}),
+      ...(paper.paperType === 'COMBINED' || paper.paperType === 'MCQ'
+        ? {
+            combinedPaperConfig: {
+              isCombinedPaper: paper.paperType === 'COMBINED',
+              ...(paper.mcqQuestionCount.trim() !== ''
+                ? {
+                    mcqQuestionCount: numberValue(
+                      paper.mcqQuestionCount,
+                      'MCQ questions',
+                    ),
+                  }
+                : {}),
+              ...(paper.essayQuestionCount.trim() !== ''
+                ? {
+                    essayQuestionCount: numberValue(
+                      paper.essayQuestionCount,
+                      'Essay questions',
+                    ),
+                  }
+                : {}),
+            },
+          }
+        : {}),
       durationHours: numberValue(paper.durationHours || '0', 'Duration'),
       settingCount: numberValue(paper.settingCount, 'Papers set'),
       moderationCount: numberValue(paper.moderationCount, 'Papers moderated'),
@@ -239,9 +279,17 @@ function decodePaper(value: unknown, index: number): PaperRow {
       questionsClaimed: String(questionsClaimed),
     };
   };
+  const rawPaperType = item.paperType;
+  const paperType =
+    rawPaperType === 'MCQ' || rawPaperType === 'COMBINED' || rawPaperType === 'ESSAY'
+      ? rawPaperType
+      : 'ESSAY';
   return {
     id: stringOrEmpty(item.id) || `paper-${index + 1}`,
     title: stringOrEmpty(item.title),
+    paperType,
+    essayQuestionCount: stringOrEmpty(item.essayQuestionCount ?? ''),
+    mcqQuestionCount: stringOrEmpty(item.mcqQuestionCount ?? ''),
     durationHours: stringOrEmpty(item.durationHours),
     settingCount: stringOrEmpty(item.settingCount ?? 0),
     moderationCount: stringOrEmpty(item.moderationCount ?? 0),
@@ -296,6 +344,9 @@ export function restoreFormData(
           {
             id: 'paper-1',
             title: '',
+            paperType: 'ESSAY',
+            essayQuestionCount: '',
+            mcqQuestionCount: '',
             durationHours: '',
             settingCount: '0',
             moderationCount: '0',

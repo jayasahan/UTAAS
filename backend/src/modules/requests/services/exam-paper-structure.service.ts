@@ -698,21 +698,47 @@ export class ExamPaperStructureService {
     metadata: any,
     row: any,
   ): Promise<ExamPaperStructure> {
-    const totalQuestions =
+    const totalMcqQuestions =
+      Number(row.mcqQuestionCount ?? row.combinedPaperConfig?.mcqQuestionCount) || 0;
+    const explicitEssayQuestions = Number(
+      row.essayQuestionCount ?? row.combinedPaperConfig?.essayQuestionCount,
+    );
+    const fallbackEssayQuestions =
       row.settingShare?.totalQuestions ||
       row.markingShare?.totalQuestions ||
       5;
 
-    const totalMcqQuestions = row.combinedPaperConfig?.mcqQuestionCount || 0;
+    const paperType: 'ESSAY' | 'MCQ' | 'COMBINED' =
+      row.paperType === 'MCQ' || row.paperType === 'COMBINED' || row.paperType === 'ESSAY'
+        ? row.paperType
+        : row.combinedPaperConfig?.isCombinedPaper
+        ? 'COMBINED'
+        : totalMcqQuestions > 0
+        ? 'MCQ'
+        : 'ESSAY';
+
+    const essayQuestions =
+      Number.isFinite(explicitEssayQuestions) && explicitEssayQuestions >= 0
+        ? explicitEssayQuestions
+        : paperType === 'MCQ'
+        ? 0
+        : fallbackEssayQuestions;
+
+    const totalQuestions =
+      paperType === 'COMBINED'
+        ? (essayQuestions + totalMcqQuestions) || fallbackEssayQuestions
+        : paperType === 'MCQ'
+        ? totalMcqQuestions || fallbackEssayQuestions
+        : essayQuestions || fallbackEssayQuestions;
+
     const totalCandidates = row.scriptCount || metadata?.candidateCount || 0;
     const paperDurationHours = row.durationHours || 3;
-    const essayWeight = row.combinedPaperConfig?.essayWeightPercent ?? 100;
-    const mcqWeight = row.combinedPaperConfig?.mcqWeightPercent ?? 0;
-    const paperType = row.combinedPaperConfig?.isCombinedPaper
-      ? 'COMBINED'
-      : totalMcqQuestions > 0
-      ? 'MCQ'
-      : 'ESSAY';
+    const essayWeight =
+      row.combinedPaperConfig?.essayWeightPercent ??
+      (paperType === 'MCQ' ? 0 : paperType === 'COMBINED' ? 50 : 100);
+    const mcqWeight =
+      row.combinedPaperConfig?.mcqWeightPercent ??
+      (paperType === 'MCQ' ? 100 : paperType === 'COMBINED' ? 50 : 0);
 
     const newStructure = this.paperStructureRepo.create({
       courseCode,
@@ -734,7 +760,7 @@ export class ExamPaperStructureService {
 
     const saved = await this.paperStructureRepo.save(newStructure);
     this.logger.log(
-      `Paper Structure established for ${courseCode} (${metadata.academicYear} ${metadata.semester}) by ${applicant.fullName} [${totalQuestions} questions, ${totalCandidates} candidates]`,
+      `Paper Structure established for ${courseCode} (${metadata.academicYear} ${metadata.semester}) by ${applicant.fullName} [type=${paperType}, total=${totalQuestions}, mcq=${totalMcqQuestions}, candidates=${totalCandidates}]`,
     );
     return saved;
   }

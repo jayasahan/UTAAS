@@ -175,4 +175,61 @@ describe('Quantity selector and Personal information dropdowns', () => {
     expect(handlePaperChange).toHaveBeenCalledWith(paper.id, 'assessmentQuantity', '100');
     expect(assessmentInput).toHaveValue('100');
   });
+
+  it('allows first lecturer to select MCQ Only / Combined paper type and question counts, and locks them when structure exists', async () => {
+    const user = userEvent.setup();
+    const handlePaperChange = vi.fn();
+    const paper = createPaper('paper-1');
+
+    const { rerender } = render(
+      <ControlledPaymentTable
+        initialPaper={paper}
+        onChangeSpy={handlePaperChange}
+      />,
+    );
+
+    const paperTypeSelect = screen.getByLabelText(/paper type — paper 1/i);
+    expect(paperTypeSelect).toHaveValue('ESSAY');
+    expect(screen.getByRole('textbox', { name: /essay questions — paper 1/i })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /mcq questions — paper 1/i })).not.toBeInTheDocument();
+
+    // Switch to MCQ Only
+    await user.selectOptions(paperTypeSelect, 'MCQ');
+    expect(screen.queryByRole('textbox', { name: /essay questions — paper 1/i })).not.toBeInTheDocument();
+    const mcqInput = screen.getByRole('textbox', { name: /mcq questions — paper 1/i });
+    await user.type(mcqInput, '25');
+    expect(mcqInput).toHaveValue('25');
+
+    // Switch to MCQ + Essay (Combined)
+    await user.selectOptions(paperTypeSelect, 'COMBINED');
+    const essayInput = screen.getByRole('textbox', { name: /essay questions — paper 1/i });
+    const essayDropdown = screen.getByLabelText('Select preset', { selector: `#${paper.id}-essayQuestionCount-dropdown` });
+    await user.selectOptions(essayDropdown, '4');
+    expect(essayInput).toHaveValue('4');
+    expect(screen.getByRole('textbox', { name: /mcq questions — paper 1/i })).toBeInTheDocument();
+
+    // When structureExists is true (subsequent lecturer), Paper type is locked and question counts cannot be edited
+    rerender(
+      <PaymentTable
+        papers={[paper]}
+        durations={[{ hours: 3, label: '3 hours', rate: 1500 }]}
+        durationsReady={true}
+        settingUnavailable={false}
+        structureExists={true}
+        registeredPaperType="COMBINED"
+        quantityPresets={DEFAULT_QUANTITY_PRESETS}
+        errors={[]}
+        onChange={handlePaperChange}
+        onAdd={() => {}}
+        onRemove={() => {}}
+        onShareChange={() => {}}
+      />,
+    );
+
+    const lockedSelect = screen.getByLabelText(/paper type — paper 1/i);
+    expect(lockedSelect).toBeDisabled();
+    expect(lockedSelect).toHaveValue('COMBINED');
+    expect(screen.queryByRole('textbox', { name: /essay questions — paper 1/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: /mcq questions — paper 1/i })).not.toBeInTheDocument();
+  });
 });
