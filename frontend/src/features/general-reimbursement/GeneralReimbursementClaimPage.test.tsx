@@ -182,11 +182,11 @@ describe('GeneralReimbursementClaimPage', () => {
       screen.getByLabelText(/^Project/),
       'Faculty of Engineering',
     );
+    expect(screen.queryByLabelText(/^Payable to/)).not.toBeInTheDocument();
     await user.type(
       screen.getByLabelText(/^Description/),
       'Reimbursement for approved lab consumables purchase',
     );
-    await user.type(screen.getByLabelText(/^Payable to/), 'Dr. Hansana H.A.J.');
 
     await user.type(
       screen.getByLabelText('Date for expense entry 1'),
@@ -264,7 +264,6 @@ describe('GeneralReimbursementClaimPage', () => {
         expenditureItem?: string;
         project?: string;
         description?: string;
-        payableTo?: string;
       };
       expenses: Array<{
         description: string;
@@ -281,7 +280,6 @@ describe('GeneralReimbursementClaimPage', () => {
       expenditureItem: '1201 — Laboratory Consumables',
       project: 'Faculty of Engineering',
       description: 'Reimbursement for approved lab consumables purchase',
-      payableTo: 'Dr. Hansana H.A.J.',
     });
     expect(body.declaration).toBe(true);
     expect(body.expenses).toEqual([
@@ -323,7 +321,6 @@ describe('GeneralReimbursementClaimPage', () => {
                 expenditureItem: '1101 — Travelling',
                 project: 'Faculty Development',
                 description: 'Conference travel reimbursement',
-                payableTo: 'Dr. Saved Applicant',
               },
               expenses: [
                 {
@@ -368,9 +365,6 @@ describe('GeneralReimbursementClaimPage', () => {
     );
     expect(screen.getByLabelText(/^Description/)).toHaveValue(
       'Conference travel reimbursement',
-    );
-    expect(screen.getByLabelText(/^Payable to/)).toHaveValue(
-      'Dr. Saved Applicant',
     );
   });
 });

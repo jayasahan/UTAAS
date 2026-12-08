@@ -96,7 +96,6 @@ describe('GeneralReimbursementClaimService', () => {
       expenditureItem: '1201 — Stationery & Office Requisites',
       project: 'Faculty of Engineering',
       description: 'Laboratory cables and printing materials',
-      payableTo: 'Dr. Hansana H.A.J.',
     };
     const saved = await service.saveDraft(mockUser, {
       personal: { fullName: 'Dr. Hansana H.A.J.', department: 'EIE' },
@@ -127,7 +126,6 @@ describe('GeneralReimbursementClaimService', () => {
           expenditureItem: '1201',
           project: 'EIE',
           description: 'Stationery claim',
-          payableTo: 'Dr. Hansana H.A.J.',
         },
         supportingDocuments: [{ name: 'old.pdf', url: '/u/old.pdf', documentType: 'RECEIPT' }],
       },
@@ -154,7 +152,6 @@ describe('GeneralReimbursementClaimService', () => {
       expenditureItem: '1409 — Other Services',
       project: 'Faculty of Engineering',
       description: 'Workshop registration reimbursement',
-      payableTo: 'Dr. Hansana H.A.J.',
     };
     mockManager.findOne.mockResolvedValue({
       id: 'req-submitted-1',

@@ -292,7 +292,6 @@ describe('authenticated request pages', () => {
           expenditureItem: '1409 — Other Services',
           project: 'Faculty of Engineering',
           description: 'Workshop attendance and registration fees',
-          payableTo: 'Dr. Hansana H.A.J.',
         },
         expenses: [
           {

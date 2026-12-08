@@ -119,7 +119,6 @@ export function ReimbursementClaimDetails({
         ['Expenditure item', voucherDetails.expenditureItem],
         ['Project', voucherDetails.project],
         ['Description', voucherDetails.description],
-        ['Payable to', voucherDetails.payableTo],
       ].filter(([, value]) => Boolean(value))
     : [];
   const serviceDetails =
@@ -189,7 +188,7 @@ export function ReimbursementClaimDetails({
               {voucherFields.map(([label, value]) => (
                 <div
                   key={label}
-                  className={`min-w-0 [overflow-wrap:anywhere]${label === 'Description' || label === 'Payable to' ? ' sm:col-span-2' : ''}`}
+                  className={`min-w-0 [overflow-wrap:anywhere]${label === 'Description' ? ' sm:col-span-2' : ''}`}
                 >
                   <dt className="text-sm text-muted">{label}</dt>
                   <dd className="whitespace-pre-wrap font-semibold text-ink">

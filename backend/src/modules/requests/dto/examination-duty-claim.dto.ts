@@ -23,8 +23,8 @@ export class ExaminationDutyServiceDetailsDto {
   financialYear?: string;
 
   @ApiPropertyOptional({
-    example: 'Hall Supervisor',
-    description: 'Position / role in examination duty',
+    example: 'Senior Lecturer',
+    description: 'Applicant position / job title (තනතුර)',
   })
   @IsOptional()
   @IsString()

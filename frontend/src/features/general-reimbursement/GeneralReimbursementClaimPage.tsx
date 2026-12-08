@@ -276,10 +276,6 @@ export function GeneralReimbursementClaimPage() {
       voucherAttempted && !voucherDetails.description.trim()
         ? 'Enter the claim description.'
         : undefined,
-    payableTo:
-      voucherAttempted && !voucherDetails.payableTo.trim()
-        ? 'Enter who the payment is payable to.'
-        : undefined,
   };
 
   function changePersonal(key: keyof PersonalInfo, value: string) {
@@ -446,10 +442,6 @@ export function GeneralReimbursementClaimPage() {
         {
           id: 'general-reimbursement-description',
           value: voucherDetails.description,
-        },
-        {
-          id: 'general-reimbursement-payable-to',
-          value: voucherDetails.payableTo,
         },
       ].find(({ value }) => !value.trim());
       if (firstMissingVoucher) {
@@ -776,22 +768,6 @@ export function GeneralReimbursementClaimPage() {
                     }
                   />
                 </div>
-                <div className="md:col-span-2">
-                  <Input
-                    id="general-reimbursement-payable-to"
-                    label="Payable to"
-                    required
-                    maxLength={200}
-                    placeholder="Enter name of person or organization to be paid"
-                    value={voucherDetails.payableTo}
-                    {...(voucherErrors.payableTo
-                      ? { error: voucherErrors.payableTo }
-                      : {})}
-                    onChange={(event) =>
-                      changeVoucherDetail('payableTo', event.target.value)
-                    }
-                  />
-                </div>
               </div>
             </div>
           </fieldset>
@@ -1064,12 +1040,6 @@ export function GeneralReimbursementClaimPage() {
                 <dt className="text-sm text-muted">Description</dt>
                 <dd className="mt-1 whitespace-pre-wrap break-words text-ink">
                   {voucherDetails.description || 'Not provided'}
-                </dd>
-              </div>
-              <div className="min-w-0 sm:col-span-2">
-                <dt className="text-sm text-muted">Payable to</dt>
-                <dd className="mt-1 break-words text-ink">
-                  {voucherDetails.payableTo || 'Not provided'}
                 </dd>
               </div>
             </dl>

@@ -455,7 +455,6 @@ describe('Officer Claim Review', () => {
               expenditureItem: '1201 — Laboratory Consumables',
               project: 'Faculty of Engineering',
               description: 'Consumables purchased for undergraduate lab',
-              payableTo: 'Dr. Asha Example',
             },
             papers: [],
             feeLines: [],

@@ -169,18 +169,6 @@ export function ExaminationDutyClaimPage() {
         ]
       : []),
   ];
-  const positionOptions = [
-    ...serviceRoles.map((role) => ({ value: role, label: role })),
-    ...(serviceDetails.position &&
-    !serviceRoles.includes(serviceDetails.position)
-      ? [
-          {
-            value: serviceDetails.position,
-            label: serviceDetails.position,
-          },
-        ]
-      : []),
-  ];
   const serviceRoleOptions = [
     ...serviceRoles.map((role) => ({ value: role, label: role })),
     ...(serviceDetails.dutyPerformed &&
@@ -731,18 +719,19 @@ export function ExaminationDutyClaimPage() {
                     : {})}
                   onChange={(val) => changeServiceDetail('financialYear', val)}
                 />
-                <SelectableInput
+                <Input
                   id="examination-duty-position"
                   label="Position"
                   required
                   maxLength={150}
+                  placeholder="e.g., Senior Lecturer, Technical Officer, Assistant Manager"
                   value={serviceDetails.position}
-                  options={positionOptions}
-                  placeholder="Select or enter position (e.g., Hall Supervisor)"
                   {...(serviceErrors.position
                     ? { error: serviceErrors.position }
                     : {})}
-                  onChange={(val) => changeServiceDetail('position', val)}
+                  onChange={(event) =>
+                    changeServiceDetail('position', event.target.value)
+                  }
                 />
                 <div className="md:col-span-2">
                   <SelectableInput

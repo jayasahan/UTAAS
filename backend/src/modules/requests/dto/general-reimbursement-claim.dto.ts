@@ -44,14 +44,6 @@ export class GeneralVoucherDetailsDto {
   @IsOptional()
   @IsString()
   description?: string;
-
-  @ApiPropertyOptional({
-    example: 'Dr. Hansana H.A.J.',
-    description: 'Name of person or organization payable to (ට ගෙවිය යුතුයි)',
-  })
-  @IsOptional()
-  @IsString()
-  payableTo?: string;
 }
 
 export class GeneralExpenseRowDto {
@@ -126,7 +118,7 @@ export class CreateGeneralReimbursementClaimDto {
 
   @ApiPropertyOptional({
     type: GeneralVoucherDetailsDto,
-    description: 'Financial voucher details (financial year, programme, expenditure item, project, description, payable to)',
+    description: 'Financial voucher details (financial year, programme, expenditure item, project, description)',
   })
   @IsOptional()
   @ValidateNested()

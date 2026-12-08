@@ -18,7 +18,6 @@ export interface GeneralVoucherDetails {
   expenditureItem: string;
   project: string;
   description: string;
-  payableTo: string;
 }
 
 export interface GeneralExpenseRow {
@@ -67,7 +66,6 @@ export function emptyVoucherDetails(): GeneralVoucherDetails {
     expenditureItem: '',
     project: '',
     description: '',
-    payableTo: '',
   };
 }
 
@@ -161,7 +159,6 @@ export function validateGeneralVoucherDetails(
   if (!details.expenditureItem.trim()) return 'Enter the expenditure item.';
   if (!details.project.trim()) return 'Enter the project.';
   if (!details.description.trim()) return 'Enter the claim description.';
-  if (!details.payableTo.trim()) return 'Enter who the payment is payable to.';
   return null;
 }
 
@@ -174,7 +171,6 @@ function normalizeVoucherDetails(
     expenditureItem: details.expenditureItem.trim(),
     project: details.project.trim(),
     description: details.description.trim(),
-    payableTo: details.payableTo.trim(),
   };
 }
 
@@ -193,7 +189,6 @@ export function restoreGeneralVoucherDetails(
     expenditureItem: stringOrEmpty(raw.expenditureItem),
     project: stringOrEmpty(raw.project),
     description: stringOrEmpty(raw.description),
-    payableTo: stringOrEmpty(raw.payableTo),
   };
 }
 

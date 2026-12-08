@@ -51,7 +51,6 @@ export interface ReviewVoucherDetails {
   expenditureItem: string | null;
   project: string | null;
   description: string | null;
-  payableTo: string | null;
 }
 
 export interface ReviewExamDutyServiceDetails {
@@ -149,7 +148,6 @@ const voucherDetailKeys = [
   'expenditureItem',
   'project',
   'description',
-  'payableTo',
 ] as const;
 const serviceDetailKeys = [
   'financialYear',
