@@ -66,6 +66,22 @@ export function validateStep(
     form.papers.forEach((paper, index) => {
       if (!paper.title.trim())
         add(`${paper.id}-title`, `Paper ${index + 1}: title is required.`);
+      if (
+        paper.essayQuestionCount.trim() !== '' &&
+        !isQuantity(paper.essayQuestionCount, true)
+      )
+        add(
+          `${paper.id}-essayQuestionCount`,
+          `Paper ${index + 1}: essay question count must be a non-negative whole number.`,
+        );
+      if (
+        paper.mcqQuestionCount.trim() !== '' &&
+        !isQuantity(paper.mcqQuestionCount, true)
+      )
+        add(
+          `${paper.id}-mcqQuestionCount`,
+          `Paper ${index + 1}: MCQ question count must be a non-negative whole number.`,
+        );
       if (!isQuantity(paper.durationHours) || Number(paper.durationHours) <= 0)
         add(
           `${paper.id}-durationHours`,

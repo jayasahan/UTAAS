@@ -977,6 +977,7 @@ export function PaperMarkingClaimPage() {
                 onSelectCourse={claim.selectPaperCourse}
                 onShareChange={claim.updatePaperShare}
                 quantityPresets={academicChoices.data?.quantityPresets}
+                paperTypes={academicChoices.data?.paperTypes}
                 {...(verifiedRates ? { rates: verifiedRates } : {})}
                 errors={[...claim.errors, ...claim.quantityErrors]}
                 onChange={claim.updatePaper}

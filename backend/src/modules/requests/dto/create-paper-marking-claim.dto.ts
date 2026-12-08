@@ -105,6 +105,12 @@ export class CombinedPaperConfigDto {
   @IsNumber()
   @Min(0)
   mcqQuestionCount?: number;
+
+  @ApiPropertyOptional({ example: 5, description: 'Number of Essay questions in combined paper' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  essayQuestionCount?: number;
 }
 
 export class PaperRowDto {
@@ -193,6 +199,23 @@ export class PaperRowDto {
   @IsNumber()
   @Min(0)
   typedPageCount?: number;
+
+  @ApiPropertyOptional({ example: 'ESSAY', enum: ['ESSAY', 'MCQ', 'COMBINED'], description: 'Paper format type (Essay, MCQ Only, or MCQ + Essay Combined)' })
+  @IsOptional()
+  @IsString()
+  paperType?: 'ESSAY' | 'MCQ' | 'COMBINED';
+
+  @ApiPropertyOptional({ example: 5, description: 'Total essay questions in paper (established by first lecturer)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  essayQuestionCount?: number;
+
+  @ApiPropertyOptional({ example: 20, description: 'Total MCQ questions in paper (established by first lecturer)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  mcqQuestionCount?: number;
 
   @ApiPropertyOptional({ type: CombinedPaperConfigDto, description: 'Combined Essay + MCQ configuration' })
   @IsOptional()

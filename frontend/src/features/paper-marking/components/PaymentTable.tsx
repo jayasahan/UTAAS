@@ -23,9 +23,13 @@ import { OptionSelect } from '../../../components/common/OptionSelect';
 import type {
   CourseModuleOption,
   PaperDurationOption,
+  PaperTypeOption,
   QuantityPresets,
 } from '../academicOptions';
-import { DEFAULT_QUANTITY_PRESETS } from '../academicOptions';
+import {
+  DEFAULT_PAPER_TYPES,
+  DEFAULT_QUANTITY_PRESETS,
+} from '../academicOptions';
 import { formatPaperCourseLabel } from '../model';
 import type { PaperStructureResponse } from '../structure/contracts';
 import { rowCourseCode, settingAvailability } from '../structure/quotas';
@@ -121,6 +125,9 @@ export function PaymentTable({
   fallbackCourseCode = '',
   onShareChange = () => {},
   quantityPresets,
+  paperTypes,
+  structureExists = false,
+  registeredPaperType,
 }: {
   papers: PaperRow[];
   rates?: VerifiedRates;
@@ -149,22 +156,36 @@ export function PaymentTable({
     value: PaperShare | undefined,
   ) => void;
   quantityPresets?: QuantityPresets | undefined;
+  paperTypes?: readonly PaperTypeOption[] | undefined;
+  structureExists?: boolean | undefined;
+  registeredPaperType?: 'ESSAY' | 'MCQ' | 'COMBINED' | undefined;
 }) {
   function rowStructureContext(row: PaperRow) {
     if (!structureByCourse) {
       return {
         rowTotalQuestions: totalQuestions,
         rowSettingUnavailable: settingUnavailable,
+        rowStructureExists: structureExists,
+        rowRegisteredPaperType: registeredPaperType,
       };
     }
     const code = rowCourseCode(row, fallbackCourseCode);
     const structure = code ? (structureByCourse[code] ?? null) : null;
+    const rowStructureExists = Boolean(structure?.exists);
+    const rowRegisteredPaperType = structure?.exists
+      ? (structure.paperStructure.paperType as 'ESSAY' | 'MCQ' | 'COMBINED')
+      : undefined;
     const rowTotalQuestions = structure?.exists
       ? structure.paperStructure.totalQuestions
       : undefined;
     const rowSettingUnavailable =
       settingAvailability(structure, examinerId)?.wholePaperAvailable === false;
-    return { rowTotalQuestions, rowSettingUnavailable };
+    return {
+      rowTotalQuestions,
+      rowSettingUnavailable,
+      rowStructureExists,
+      rowRegisteredPaperType,
+    };
   }
 
   function shareControls(
@@ -375,7 +396,7 @@ export function PaymentTable({
           <thead>
             <tr>
               <TableHead rowSpan={2}>Title of paper</TableHead>
-              <TableHead scope="colgroup" colSpan={5}>
+              <TableHead scope="colgroup" colSpan={6}>
                 Setting / Moderating / Translating
               </TableHead>
               <TableHead scope="colgroup" colSpan={4}>
@@ -389,6 +410,7 @@ export function PaymentTable({
             </tr>
             <tr>
               {[
+                'Paper type & questions',
                 'Duration (hours)',
                 'Papers set',
                 'Papers moderated',
@@ -409,11 +431,98 @@ export function PaymentTable({
           </thead>
           <tbody>
             {papers.map((row, index) => {
-              const { rowTotalQuestions, rowSettingUnavailable } =
-                rowStructureContext(row);
+              const {
+                rowTotalQuestions,
+                rowSettingUnavailable,
+                rowStructureExists,
+                rowRegisteredPaperType,
+              } = rowStructureContext(row);
               return (
                 <tr key={row.id} className="even:bg-slate-50">
                   <TableCell>{paperTitleField(row, index)}</TableCell>
+                  <TableCell>
+                    <div className="min-w-48 space-y-2">
+                      <OptionSelect
+                        id={`${row.id}-paperType`}
+                        label={`Paper type — paper ${index + 1}`}
+                        value={
+                          rowStructureExists && rowRegisteredPaperType
+                            ? rowRegisteredPaperType
+                            : row.paperType
+                        }
+                        options={(paperTypes ?? DEFAULT_PAPER_TYPES).map(
+                          (pt) => ({
+                            value: pt.value,
+                            label: pt.label,
+                          }),
+                        )}
+                        placeholder="Select paper type"
+                        disabled={rowStructureExists}
+                        required
+                        {...(rowStructureExists
+                          ? {
+                              hint: 'Paper structure registered by first lecturer.',
+                            }
+                          : {})}
+                        onChange={(event) =>
+                          onChange(row.id, 'paperType', event.target.value)
+                        }
+                      />
+                      {!rowStructureExists && (
+                        <div className="space-y-2">
+                          {(row.paperType === 'ESSAY' ||
+                            row.paperType === 'COMBINED') && (
+                            <QuantitySelector
+                              id={`${row.id}-essayQuestionCount`}
+                              label={`Essay questions — paper ${index + 1}`}
+                              value={row.essayQuestionCount}
+                              options={presets.essayQuestions}
+                              className="min-w-28"
+                              {...(errors.find(
+                                (e) =>
+                                  e.field === `${row.id}-essayQuestionCount`,
+                              )
+                                ? {
+                                    error: errors.find(
+                                      (e) =>
+                                        e.field ===
+                                        `${row.id}-essayQuestionCount`,
+                                    )!.message,
+                                  }
+                                : {})}
+                              onChange={(val) =>
+                                onChange(row.id, 'essayQuestionCount', val)
+                              }
+                            />
+                          )}
+                          {(row.paperType === 'MCQ' ||
+                            row.paperType === 'COMBINED') && (
+                            <QuantitySelector
+                              id={`${row.id}-mcqQuestionCount`}
+                              label={`MCQ questions — paper ${index + 1}`}
+                              value={row.mcqQuestionCount}
+                              options={presets.mcqQuestions}
+                              className="min-w-28"
+                              {...(errors.find(
+                                (e) => e.field === `${row.id}-mcqQuestionCount`,
+                              )
+                                ? {
+                                    error: errors.find(
+                                      (e) =>
+                                        e.field ===
+                                        `${row.id}-mcqQuestionCount`,
+                                    )!.message,
+                                  }
+                                : {})}
+                              onChange={(val) =>
+                                onChange(row.id, 'mcqQuestionCount', val)
+                              }
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <OptionSelect
                       id={`${row.id}-durationHours`}

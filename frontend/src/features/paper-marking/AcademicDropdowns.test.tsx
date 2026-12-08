@@ -432,7 +432,7 @@ describe('academic dropdowns in the claim form', () => {
       }),
     });
     view.rerender(page(nextClient));
-    await screen.findByRole('option', {
+    await within(courseSelect).findByRole('option', {
       name: 'CE5010 — Civil Engineering Course',
     });
     expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue('');
