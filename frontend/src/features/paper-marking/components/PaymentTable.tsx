@@ -20,8 +20,12 @@ import type {
 } from '../model';
 import { quantityLabels } from '../validation';
 import { OptionSelect } from '../../../components/common/OptionSelect';
-import type { PaperDurationOption, QuantityPresets } from '../academicOptions';
-import { DEFAULT_QUANTITY_PRESETS } from '../academicOptions';
+import type {
+  PaperDurationOption,
+  PaperTypeOption,
+  QuantityPresets,
+} from '../academicOptions';
+import { DEFAULT_PAPER_TYPES, DEFAULT_QUANTITY_PRESETS } from '../academicOptions';
 
 export function QuantitySelector({
   id,
@@ -107,6 +111,9 @@ export function PaymentTable({
   totalQuestions,
   onShareChange = () => {},
   quantityPresets,
+  paperTypes,
+  structureExists = false,
+  registeredPaperType,
 }: {
   papers: PaperRow[];
   rates?: VerifiedRates;
@@ -124,6 +131,9 @@ export function PaymentTable({
     value: PaperShare | undefined,
   ) => void;
   quantityPresets?: QuantityPresets | undefined;
+  paperTypes?: readonly PaperTypeOption[] | undefined;
+  structureExists?: boolean | undefined;
+  registeredPaperType?: 'ESSAY' | 'MCQ' | 'COMBINED' | undefined;
 }) {
   function shareControls(row: PaperRow, key: 'settingShare' | 'markingShare') {
     const share = row[key];
@@ -291,7 +301,7 @@ export function PaymentTable({
           <thead>
             <tr>
               <TableHead rowSpan={2}>Title of paper</TableHead>
-              <TableHead scope="colgroup" colSpan={5}>
+              <TableHead scope="colgroup" colSpan={6}>
                 Setting / Moderating / Translating
               </TableHead>
               <TableHead scope="colgroup" colSpan={4}>
@@ -305,6 +315,7 @@ export function PaymentTable({
             </tr>
             <tr>
               {[
+                'Paper type & questions',
                 'Duration (hours)',
                 'Papers set',
                 'Papers moderated',
@@ -328,6 +339,78 @@ export function PaymentTable({
               <tr key={row.id} className="even:bg-slate-50">
                 <TableCell>
                   {field(row, index, 'title', 'Title of paper')}
+                </TableCell>
+                <TableCell>
+                  <div className="min-w-48 space-y-2">
+                    <OptionSelect
+                      id={`${row.id}-paperType`}
+                      label={`Paper type — paper ${index + 1}`}
+                      value={
+                        structureExists && registeredPaperType
+                          ? registeredPaperType
+                          : row.paperType
+                      }
+                      options={(paperTypes ?? DEFAULT_PAPER_TYPES).map((pt) => ({
+                        value: pt.value,
+                        label: pt.label,
+                      }))}
+                      placeholder="Select paper type"
+                      disabled={structureExists}
+                      required
+                      {...(structureExists
+                        ? { hint: 'Paper structure registered by first lecturer.' }
+                        : {})}
+                      onChange={(event) =>
+                        onChange(row.id, 'paperType', event.target.value)
+                      }
+                    />
+                    {!structureExists && (
+                      <div className="space-y-2">
+                        {(row.paperType === 'ESSAY' || row.paperType === 'COMBINED') && (
+                          <QuantitySelector
+                            id={`${row.id}-essayQuestionCount`}
+                            label={`Essay questions — paper ${index + 1}`}
+                            value={row.essayQuestionCount}
+                            options={presets.essayQuestions}
+                            className="min-w-28"
+                            {...(errors.find(
+                              (e) => e.field === `${row.id}-essayQuestionCount`,
+                            )
+                              ? {
+                                  error: errors.find(
+                                    (e) => e.field === `${row.id}-essayQuestionCount`,
+                                  )!.message,
+                                }
+                              : {})}
+                            onChange={(val) =>
+                              onChange(row.id, 'essayQuestionCount', val)
+                            }
+                          />
+                        )}
+                        {(row.paperType === 'MCQ' || row.paperType === 'COMBINED') && (
+                          <QuantitySelector
+                            id={`${row.id}-mcqQuestionCount`}
+                            label={`MCQ questions — paper ${index + 1}`}
+                            value={row.mcqQuestionCount}
+                            options={presets.mcqQuestions}
+                            className="min-w-28"
+                            {...(errors.find(
+                              (e) => e.field === `${row.id}-mcqQuestionCount`,
+                            )
+                              ? {
+                                  error: errors.find(
+                                    (e) => e.field === `${row.id}-mcqQuestionCount`,
+                                  )!.message,
+                                }
+                              : {})}
+                            onChange={(val) =>
+                              onChange(row.id, 'mcqQuestionCount', val)
+                            }
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </TableCell>
                 <TableCell>
                   <OptionSelect

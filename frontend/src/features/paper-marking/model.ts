@@ -15,9 +15,14 @@ export interface AcademicInformation {
   examType: string;
   examinerRole: string;
 }
+export type PaperFormatType = 'ESSAY' | 'MCQ' | 'COMBINED';
+
 export interface PaperRow {
   id: string;
   title: string;
+  paperType: PaperFormatType;
+  essayQuestionCount: string;
+  mcqQuestionCount: string;
   durationHours: string;
   settingCount: string;
   moderationCount: string;
@@ -89,6 +94,9 @@ export function createPaper(id: string): PaperRow {
   return {
     id,
     title: '',
+    paperType: 'ESSAY',
+    essayQuestionCount: '',
+    mcqQuestionCount: '',
     durationHours: '',
     settingCount: '0',
     moderationCount: '0',

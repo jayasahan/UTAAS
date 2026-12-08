@@ -60,6 +60,12 @@ export const EXAMINER_ROLE_OPTIONS = [
   'Supervisor / Dissertation Examiner',
 ] as const;
 
+export const PAPER_TYPE_OPTIONS = [
+  { value: 'ESSAY', label: 'Essay Paper' },
+  { value: 'MCQ', label: 'MCQ Only' },
+  { value: 'COMBINED', label: 'MCQ + Essay (Combined)' },
+] as const;
+
 export const PAPER_DURATION_OPTIONS = [
   { label: '1 Hour Essay Paper', hours: 1, rate: 400 },
   { label: '2 Hours Essay Paper', hours: 2, rate: 800 },
@@ -239,4 +245,6 @@ export const QUANTITY_PRESETS = {
   scriptsMarked: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200'],
   secondMarking: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200'],
   assessmentCandidates: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200', '250', '300'],
+  essayQuestions: ['0', '1', '2', '3', '4', '5', '6', '8', '10'],
+  mcqQuestions: ['0', '10', '15', '20', '25', '30', '40', '50', '60'],
 };
