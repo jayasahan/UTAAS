@@ -3,21 +3,74 @@ import { Outlet, Route, Routes } from 'react-router-dom';
 import { AuthGuard } from './auth/AuthGuard';
 import { SignInPage } from './pages/SignInPage';
 import { AppLayout } from './components/layout/AppLayout';
-import { DashboardPage } from './pages/DashboardPage';
-import { ApplicationsPage } from './pages/ApplicationsPage';
-import { NewRequestPage } from './pages/NewRequestPage';
-import { RequestDetailPage } from './pages/RequestDetailPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { DesignSystemPage } from './pages/DesignSystemPage';
-import { PaperMarkingClaimPage } from './features/paper-marking/PaperMarkingClaimPage';
-import { GeneralReimbursementClaimPage } from './features/general-reimbursement/GeneralReimbursementClaimPage';
-import { ExaminationDutyClaimPage } from './features/examination-duty/ExaminationDutyClaimPage';
 import { OfficerPortalLayout } from './features/officer-queue/OfficerPortalLayout';
-import { OfficerQueuePage } from './features/officer-queue/OfficerQueuePage';
-import { OfficerDashboardPage } from './features/officer-dashboard/OfficerDashboardPage';
-import { OfficerClaimReviewPage } from './features/officer-review/OfficerClaimReviewPage';
-import { OfficerReviewHistoryPage } from './features/officer-history/OfficerReviewHistoryPage';
 import { AdminPortalLayout } from './features/admin/AdminPortalLayout';
+
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((module) => ({
+    default: module.DashboardPage,
+  })),
+);
+const ApplicationsPage = lazy(() =>
+  import('./pages/ApplicationsPage').then((module) => ({
+    default: module.ApplicationsPage,
+  })),
+);
+const NewRequestPage = lazy(() =>
+  import('./pages/NewRequestPage').then((module) => ({
+    default: module.NewRequestPage,
+  })),
+);
+const RequestDetailPage = lazy(() =>
+  import('./pages/RequestDetailPage').then((module) => ({
+    default: module.RequestDetailPage,
+  })),
+);
+const PaperMarkingClaimPage = lazy(() =>
+  import('./features/paper-marking/PaperMarkingClaimPage').then((module) => ({
+    default: module.PaperMarkingClaimPage,
+  })),
+);
+const GeneralReimbursementClaimPage = lazy(() =>
+  import('./features/general-reimbursement/GeneralReimbursementClaimPage').then(
+    (module) => ({
+      default: module.GeneralReimbursementClaimPage,
+    }),
+  ),
+);
+const ExaminationDutyClaimPage = lazy(() =>
+  import('./features/examination-duty/ExaminationDutyClaimPage').then(
+    (module) => ({
+      default: module.ExaminationDutyClaimPage,
+    }),
+  ),
+);
+
+const OfficerDashboardPage = lazy(() =>
+  import('./features/officer-dashboard/OfficerDashboardPage').then(
+    (module) => ({
+      default: module.OfficerDashboardPage,
+    }),
+  ),
+);
+const OfficerQueuePage = lazy(() =>
+  import('./features/officer-queue/OfficerQueuePage').then((module) => ({
+    default: module.OfficerQueuePage,
+  })),
+);
+const OfficerClaimReviewPage = lazy(() =>
+  import('./features/officer-review/OfficerClaimReviewPage').then((module) => ({
+    default: module.OfficerClaimReviewPage,
+  })),
+);
+const OfficerReviewHistoryPage = lazy(() =>
+  import('./features/officer-history/OfficerReviewHistoryPage').then(
+    (module) => ({
+      default: module.OfficerReviewHistoryPage,
+    }),
+  ),
+);
 
 const AdminDashboardPage = lazy(() =>
   import('./features/admin/AdminDashboardPage').then((module) => ({
@@ -50,6 +103,13 @@ const AdminAuditPage = lazy(() =>
   })),
 );
 
+const DevDesignSystemPage = import.meta.env.DEV
+  ? lazy(() =>
+      import('./pages/DesignSystemPage').then((module) => ({
+        default: module.DesignSystemPage,
+      })),
+    )
+  : null;
 const DevOfficerClaimReviewPreview = import.meta.env.DEV
   ? lazy(() => import('./features/officer-review/DevOfficerClaimReviewPreview'))
   : null;
@@ -57,22 +117,6 @@ const DevOfficerReviewHistoryPreview = import.meta.env.DEV
   ? lazy(() =>
       import('./features/officer-history/DevOfficerReviewHistoryPreview').then(
         (module) => ({ default: module.DevOfficerReviewHistoryPreview }),
-      ),
-    )
-  : null;
-const DevGeneralReimbursementPreview = import.meta.env.DEV
-  ? lazy(() =>
-      import('./features/general-reimbursement/GeneralReimbursementPreviewPage').then(
-        (module) => ({
-          default: module.GeneralReimbursementPreviewPage,
-        }),
-      ),
-    )
-  : null;
-const DevExaminationDutyPreview = import.meta.env.DEV
-  ? lazy(() =>
-      import('./features/examination-duty/ExaminationDutyPreviewPage').then(
-        (module) => ({ default: module.ExaminationDutyPreviewPage }),
       ),
     )
   : null;
@@ -88,23 +132,31 @@ export default function App() {
           </AuthGuard>
         }
       >
-        <Route index element={<DashboardPage />} />
-        <Route path="requests" element={<ApplicationsPage />} />
-        <Route path="requests/new" element={<NewRequestPage />} />
         <Route
-          path="requests/new/paper-marking"
-          element={<PaperMarkingClaimPage />}
-        />
-        <Route
-          path="requests/new/general-reimbursement"
-          element={<GeneralReimbursementClaimPage />}
-        />
-        <Route
-          path="requests/new/examination-duty"
-          element={<ExaminationDutyClaimPage />}
-        />
-        <Route path="requests/:requestId" element={<RequestDetailPage />} />
-        <Route path="*" element={<NotFoundPage />} />
+          element={
+            <Suspense fallback={<p role="status">Loading page…</p>}>
+              <Outlet />
+            </Suspense>
+          }
+        >
+          <Route index element={<DashboardPage />} />
+          <Route path="requests" element={<ApplicationsPage />} />
+          <Route path="requests/new" element={<NewRequestPage />} />
+          <Route
+            path="requests/new/paper-marking"
+            element={<PaperMarkingClaimPage />}
+          />
+          <Route
+            path="requests/new/general-reimbursement"
+            element={<GeneralReimbursementClaimPage />}
+          />
+          <Route
+            path="requests/new/examination-duty"
+            element={<ExaminationDutyClaimPage />}
+          />
+          <Route path="requests/:requestId" element={<RequestDetailPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
       </Route>
       <Route
         element={
@@ -144,20 +196,35 @@ export default function App() {
           </AuthGuard>
         }
       >
-        <Route path="officer" element={<OfficerDashboardPage />} />
-        <Route path="officer/queue" element={<OfficerQueuePage />} />
         <Route
-          path="officer/queue/:requestId"
-          element={<OfficerClaimReviewPage />}
-        />
-        <Route
-          path="officer/review-history"
-          element={<OfficerReviewHistoryPage />}
-        />
+          element={
+            <Suspense fallback={<p role="status">Loading officer portal…</p>}>
+              <Outlet />
+            </Suspense>
+          }
+        >
+          <Route path="officer" element={<OfficerDashboardPage />} />
+          <Route path="officer/queue" element={<OfficerQueuePage />} />
+          <Route
+            path="officer/queue/:requestId"
+            element={<OfficerClaimReviewPage />}
+          />
+          <Route
+            path="officer/review-history"
+            element={<OfficerReviewHistoryPage />}
+          />
+        </Route>
       </Route>
-      {import.meta.env.DEV && (
+      {import.meta.env.DEV && DevDesignSystemPage && (
         <Route element={<AppLayout />}>
-          <Route path="design-system" element={<DesignSystemPage />} />
+          <Route
+            path="design-system"
+            element={
+              <Suspense fallback={<p role="status">Loading design system…</p>}>
+                <DevDesignSystemPage />
+              </Suspense>
+            }
+          />
         </Route>
       )}
       {import.meta.env.DEV && (
@@ -186,7 +253,18 @@ export default function App() {
             />
           }
         >
-          <Route path="design-system/officer" element={<DesignSystemPage />} />
+          {DevDesignSystemPage && (
+            <Route
+              path="design-system/officer"
+              element={
+                <Suspense
+                  fallback={<p role="status">Loading design system…</p>}
+                >
+                  <DevDesignSystemPage />
+                </Suspense>
+              }
+            />
+          )}
           {DevOfficerClaimReviewPreview && (
             <Route
               path="design-system/officer/claim-review"
@@ -209,51 +287,6 @@ export default function App() {
           )}
         </Route>
       )}
-      {import.meta.env.DEV &&
-        DevGeneralReimbursementPreview &&
-        DevExaminationDutyPreview && (
-          <Route
-            element={
-              <AppLayout
-                workspaceLabel="Lecturer"
-                items={[
-                  {
-                    to: '/design-system',
-                    label: 'Component examples',
-                    end: true,
-                  },
-                  {
-                    to: '/design-system/general-reimbursement',
-                    label: 'General reimbursement preview',
-                    end: true,
-                  },
-                  {
-                    to: '/design-system/examination-duty',
-                    label: 'Examination duty preview',
-                    end: true,
-                  },
-                ]}
-              />
-            }
-          >
-            <Route
-              path="design-system/general-reimbursement"
-              element={
-                <Suspense fallback={<p role="status">Loading preview…</p>}>
-                  <DevGeneralReimbursementPreview />
-                </Suspense>
-              }
-            />
-            <Route
-              path="design-system/examination-duty"
-              element={
-                <Suspense fallback={<p role="status">Loading preview…</p>}>
-                  <DevExaminationDutyPreview />
-                </Suspense>
-              }
-            />
-          </Route>
-        )}
     </Routes>
   );
 }
