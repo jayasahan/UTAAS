@@ -113,6 +113,16 @@ export class PaperRowDto {
   @IsString()
   id?: string;
 
+  @ApiPropertyOptional({ example: 'EC5060', description: 'Course module code for this paper row' })
+  @IsOptional()
+  @IsString()
+  courseCode?: string;
+
+  @ApiPropertyOptional({ example: 'Software Engineering', description: 'Course module title for this paper row' })
+  @IsOptional()
+  @IsString()
+  courseTitle?: string;
+
   @ApiPropertyOptional({ example: 'Software Engineering (EC5060)', description: 'Title of the question paper' })
   @IsString()
   @IsNotEmpty()
@@ -211,6 +221,14 @@ export class PersonalInfoDto {
   @IsOptional()
   @IsString()
   staffId?: string;
+
+  @ApiPropertyOptional({
+    example: 'Faculty of Engineering, Hapugala, Galle',
+    description: 'Optional address / attached section (නියුක්ත අංශය / ලිපිනය)',
+  })
+  @IsOptional()
+  @IsString()
+  address?: string;
 
   @ApiPropertyOptional({ example: 'EC5060 First Marking 2023/2024' })
   @IsOptional()

@@ -17,6 +17,8 @@ export interface AcademicInformation {
 }
 export interface PaperRow {
   id: string;
+  courseCode: string;
+  courseTitle: string;
   title: string;
   durationHours: string;
   settingCount: string;
@@ -31,7 +33,7 @@ export interface PaperRow {
 }
 export type EditablePaperField = Exclude<
   keyof Omit<PaperRow, 'id'>,
-  'settingShare' | 'markingShare'
+  'settingShare' | 'markingShare' | 'courseCode' | 'courseTitle'
 >;
 export interface PaperShare {
   isShared: boolean;
@@ -76,18 +78,34 @@ export const personalLabels: Record<keyof PersonalInformation, string> = {
   staffId: 'Staff ID',
   referenceTitle: 'My Reference Title',
 };
-export const academicLabels: Record<keyof AcademicInformation, string> = {
+export const academicLabels = {
   academicYear: 'Academic year',
   semester: 'Semester',
   degreeProgramme: 'Degree programme',
-  courseCode: 'Course code',
-  courseTitle: 'Course title',
   examType: 'Examination type',
   examinerRole: 'Examiner role',
-};
+} as const satisfies Partial<Record<keyof AcademicInformation, string>>;
+
+export function extractCourseCode(value: string): string {
+  const match = /([A-Z]{2}\d{4})/i.exec(value);
+  return match?.[1]?.toUpperCase() ?? '';
+}
+
+export function formatPaperCourseLabel(
+  courseCode: string,
+  courseTitle: string,
+): string {
+  const code = courseCode.trim();
+  const title = courseTitle.trim();
+  if (code && title) return `${code} — ${title}`;
+  return title || code;
+}
+
 export function createPaper(id: string): PaperRow {
   return {
     id,
+    courseCode: '',
+    courseTitle: '',
     title: '',
     durationHours: '',
     settingCount: '0',

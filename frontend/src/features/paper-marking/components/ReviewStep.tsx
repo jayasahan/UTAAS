@@ -96,7 +96,13 @@ export function ReviewStep({
               className="min-w-0 space-y-2 border-t border-border pt-3"
             >
               <h4 className="break-words font-semibold">
-                Paper {index + 1}: {paper.title}
+                Paper {index + 1}:{' '}
+                {paper.courseCode &&
+                !paper.title
+                  .toUpperCase()
+                  .includes(paper.courseCode.toUpperCase())
+                  ? `${paper.courseCode} — ${paper.title}`
+                  : paper.title}
               </h4>
               <p>Duration: {paper.durationHours} hours</p>
               {paper.settingShare?.isShared && (

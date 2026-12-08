@@ -1,3 +1,19 @@
+export const EXAMINATION_DUTY_FINANCIAL_YEAR_OPTIONS = [
+  '2026',
+  '2025',
+  '2024',
+  '2023',
+];
+
+export const EXAMINATION_DUTY_SERVICE_ROLES = [
+  'Hall Supervisor',
+  'Invigilator',
+  'Hall Attendant',
+  'Laboratory Technician',
+  'Laboratory Attendant',
+  'Laboratory Labourer',
+];
+
 export const EXAMINATION_DUTY_TYPES = [
   'Chief Invigilator',
   'Senior Invigilator',

@@ -1,5 +1,6 @@
 import { Card } from '../../components/common/Card';
 import { Table, TableCell, TableHead } from '../../components/common/Table';
+import { restoreExamDutyServiceDetails } from '../examination-duty/persistence';
 import { restoreGeneralVoucherDetails } from '../general-reimbursement/persistence';
 import {
   formatLkrAmount,
@@ -121,6 +122,21 @@ export function ReimbursementClaimDetails({
         ['Payable to', voucherDetails.payableTo],
       ].filter(([, value]) => Boolean(value))
     : [];
+  const serviceDetails =
+    kind === 'examination-duty'
+      ? restoreExamDutyServiceDetails(formData)
+      : null;
+  const serviceFields = serviceDetails
+    ? [
+        ['Financial year', serviceDetails.financialYear],
+        ['Programme', serviceDetails.programme],
+        ['Project', serviceDetails.project],
+        ['Expenditure item', serviceDetails.expenditureItem],
+        ['Examination', serviceDetails.examination],
+        ['Examination centre / hall', serviceDetails.examinationCentreHall],
+        ['Examination duty performed', serviceDetails.dutyPerformed],
+      ].filter(([, value]) => Boolean(value))
+    : [];
   const expenses =
     kind === 'general-reimbursement' ? readExpenseRows(formData) : [];
   const duties = kind === 'examination-duty' ? readDutyRows(formData) : [];
@@ -132,6 +148,7 @@ export function ReimbursementClaimDetails({
     ['Designation', personal.designation],
     ['Department', personal.department],
     ['Staff ID', personal.staffId],
+    ...(personal.address ? ([['Address', personal.address]] as const) : []),
     ...(personal.referenceTitle
       ? ([['Reference title', personal.referenceTitle]] as const)
       : []),
@@ -220,6 +237,19 @@ export function ReimbursementClaimDetails({
           <h2 className="text-lg font-bold text-brand">
             Examination duty particulars
           </h2>
+          {serviceFields.length > 0 && (
+            <dl className="grid min-w-0 gap-4 border-b border-border pb-4 sm:grid-cols-2">
+              {serviceFields.map(([label, value]) => (
+                <div
+                  key={label}
+                  className={`min-w-0 [overflow-wrap:anywhere]${label === 'Examination' ? ' sm:col-span-2' : ''}`}
+                >
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="font-semibold text-ink">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {duties.length === 0 ? (
             <p className="text-sm text-muted">No duty entries recorded.</p>
           ) : (

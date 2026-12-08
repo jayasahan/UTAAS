@@ -1,5 +1,5 @@
 import { record, text } from '../../auth/contracts';
-import type { ClaimForm, PaperRow } from './model';
+import { extractCourseCode, type ClaimForm, type PaperRow } from './model';
 
 export interface PersistedDocument {
   name: string;
@@ -110,61 +110,68 @@ export function toDraftPayload(
     );
   const papers = form.papers
     .filter((paper) => paper.title.trim())
-    .map((paper) => ({
-      id: paper.id,
-      title: paper.title.trim(),
-      durationHours: numberValue(paper.durationHours || '0', 'Duration'),
-      settingCount: numberValue(paper.settingCount, 'Papers set'),
-      moderationCount: numberValue(paper.moderationCount, 'Papers moderated'),
-      translationCount: numberValue(
-        paper.translationCount,
-        'Papers translated',
-      ),
-      scriptCount: numberValue(paper.scriptCount, 'Scripts marked'),
-      secondMarkingCount: numberValue(
-        paper.secondMarkingCount,
-        'Scripts second-marked',
-      ),
-      assessmentUnit: paper.assessmentUnit,
-      assessmentQuantity: numberValue(
-        paper.assessmentQuantity || '0',
-        'Assessment quantity',
-      ),
-      ...(paper.settingShare?.isShared
-        ? {
-            settingShare: {
-              isShared: true,
-              totalQuestions: paper.settingShare.totalQuestions,
-              questionsClaimed: numberValue(
-                paper.settingShare.questionsClaimed,
-                'Setting questions claimed',
-              ),
-              proportion:
-                paper.settingShare.totalQuestions > 0
-                  ? Number(paper.settingShare.questionsClaimed) /
-                    paper.settingShare.totalQuestions
-                  : 0,
-            },
-          }
-        : {}),
-      ...(paper.markingShare?.isShared
-        ? {
-            markingShare: {
-              isShared: true,
-              totalQuestions: paper.markingShare.totalQuestions,
-              questionsClaimed: numberValue(
-                paper.markingShare.questionsClaimed,
-                'Marking questions claimed',
-              ),
-              proportion:
-                paper.markingShare.totalQuestions > 0
-                  ? Number(paper.markingShare.questionsClaimed) /
-                    paper.markingShare.totalQuestions
-                  : 0,
-            },
-          }
-        : {}),
-    }));
+    .map((paper) => {
+      const courseCode =
+        paper.courseCode.trim() || extractCourseCode(paper.title);
+      const courseTitle = paper.courseTitle.trim();
+      return {
+        id: paper.id,
+        ...(courseCode ? { courseCode } : {}),
+        ...(courseTitle ? { courseTitle } : {}),
+        title: paper.title.trim(),
+        durationHours: numberValue(paper.durationHours || '0', 'Duration'),
+        settingCount: numberValue(paper.settingCount, 'Papers set'),
+        moderationCount: numberValue(paper.moderationCount, 'Papers moderated'),
+        translationCount: numberValue(
+          paper.translationCount,
+          'Papers translated',
+        ),
+        scriptCount: numberValue(paper.scriptCount, 'Scripts marked'),
+        secondMarkingCount: numberValue(
+          paper.secondMarkingCount,
+          'Scripts second-marked',
+        ),
+        assessmentUnit: paper.assessmentUnit,
+        assessmentQuantity: numberValue(
+          paper.assessmentQuantity || '0',
+          'Assessment quantity',
+        ),
+        ...(paper.settingShare?.isShared
+          ? {
+              settingShare: {
+                isShared: true,
+                totalQuestions: paper.settingShare.totalQuestions,
+                questionsClaimed: numberValue(
+                  paper.settingShare.questionsClaimed,
+                  'Setting questions claimed',
+                ),
+                proportion:
+                  paper.settingShare.totalQuestions > 0
+                    ? Number(paper.settingShare.questionsClaimed) /
+                      paper.settingShare.totalQuestions
+                    : 0,
+              },
+            }
+          : {}),
+        ...(paper.markingShare?.isShared
+          ? {
+              markingShare: {
+                isShared: true,
+                totalQuestions: paper.markingShare.totalQuestions,
+                questionsClaimed: numberValue(
+                  paper.markingShare.questionsClaimed,
+                  'Marking questions claimed',
+                ),
+                proportion:
+                  paper.markingShare.totalQuestions > 0
+                    ? Number(paper.markingShare.questionsClaimed) /
+                      paper.markingShare.totalQuestions
+                    : 0,
+              },
+            }
+          : {}),
+      };
+    });
   const partialRows = form.papers.some(
     (paper) =>
       !paper.title.trim() &&
@@ -180,9 +187,21 @@ export function toDraftPayload(
     throw new Error(
       'Complete the title of each started paper row, or remove that row, before saving.',
     );
+  const firstCoursePaper = papers.find((paper) => paper.courseCode);
+  const derivedCourseCode =
+    firstCoursePaper?.courseCode || form.academic.courseCode.trim();
+  const derivedCourseTitle =
+    firstCoursePaper?.courseTitle ||
+    (firstCoursePaper && !form.academic.courseTitle.trim()
+      ? firstCoursePaper.title
+      : form.academic.courseTitle.trim());
   return {
     personal: { ...form.personal },
-    metadata: { ...form.academic },
+    metadata: {
+      ...form.academic,
+      courseCode: derivedCourseCode,
+      courseTitle: derivedCourseTitle,
+    },
     papers,
     supportingDocuments: supportingDocuments.map((document) => ({
       name: document.name,
@@ -217,7 +236,12 @@ function stringOrEmpty(value: unknown): string {
     ? String(value)
     : '';
 }
-function decodePaper(value: unknown, index: number): PaperRow {
+function decodePaper(
+  value: unknown,
+  index: number,
+  fallbackCourseCode = '',
+  fallbackCourseTitle = '',
+): PaperRow {
   const item = record(value);
   const unit = item.assessmentUnit === 'hours' ? 'hours' : 'candidates';
   const decodeShare = (value: unknown) => {
@@ -239,9 +263,21 @@ function decodePaper(value: unknown, index: number): PaperRow {
       questionsClaimed: String(questionsClaimed),
     };
   };
+  const title = stringOrEmpty(item.title);
+  const courseCode =
+    stringOrEmpty(item.courseCode) ||
+    extractCourseCode(title) ||
+    fallbackCourseCode;
+  const courseTitle =
+    stringOrEmpty(item.courseTitle) ||
+    (courseCode && courseCode === fallbackCourseCode
+      ? fallbackCourseTitle
+      : '');
   return {
     id: stringOrEmpty(item.id) || `paper-${index + 1}`,
-    title: stringOrEmpty(item.title),
+    courseCode,
+    courseTitle,
+    title,
     durationHours: stringOrEmpty(item.durationHours),
     settingCount: stringOrEmpty(item.settingCount ?? 0),
     moderationCount: stringOrEmpty(item.moderationCount ?? 0),
@@ -265,7 +301,13 @@ export function restoreFormData(
   const personal = value.personal == null ? {} : record(value.personal);
   const academicValue = value.metadata ?? value.academic ?? {};
   const academic = record(academicValue);
-  const rows = Array.isArray(value.papers) ? value.papers.map(decodePaper) : [];
+  const metaCourseCode = stringOrEmpty(academic.courseCode);
+  const metaCourseTitle = stringOrEmpty(academic.courseTitle);
+  const rows = Array.isArray(value.papers)
+    ? value.papers.map((entry, index) =>
+        decodePaper(entry, index, metaCourseCode, metaCourseTitle),
+      )
+    : [];
   const documents = Array.isArray(value.supportingDocuments)
     ? value.supportingDocuments.map((entry) => ({
         ...decodeDocumentReference(entry),
@@ -285,8 +327,8 @@ export function restoreFormData(
       academicYear: stringOrEmpty(academic.academicYear),
       semester: stringOrEmpty(academic.semester),
       degreeProgramme: stringOrEmpty(academic.degreeProgramme),
-      courseCode: stringOrEmpty(academic.courseCode),
-      courseTitle: stringOrEmpty(academic.courseTitle),
+      courseCode: metaCourseCode,
+      courseTitle: metaCourseTitle,
       examType: stringOrEmpty(academic.examType),
       examinerRole: stringOrEmpty(academic.examinerRole),
     },
@@ -295,6 +337,8 @@ export function restoreFormData(
       : [
           {
             id: 'paper-1',
+            courseCode: metaCourseCode,
+            courseTitle: metaCourseTitle,
             title: '',
             durationHours: '',
             settingCount: '0',

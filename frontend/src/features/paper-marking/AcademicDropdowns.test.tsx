@@ -75,6 +75,11 @@ function clientFor(
           totalAmount: 1200,
           formData: options.draft,
         });
+      if (path.endsWith('/paper-structure'))
+        return decode({
+          exists: false,
+          message: 'No examination structure registered yet.',
+        });
       if (path.endsWith('/rates/circular'))
         return decode({ circularReference: 'TEST-ONLY', rates: {} });
       throw new Error(`Unexpected test path: ${path}`);
@@ -140,28 +145,55 @@ async function choose(
 }
 
 describe('academic dropdowns in the claim form', () => {
-  it('uses backend options, scopes queries to the profile, synchronizes course/title and saves DTO-compatible values', async () => {
+  it('uses backend options, scopes queries to the profile, allows multi-course rows and saves DTO-compatible values', async () => {
     const user = userEvent.setup();
     const client = clientFor();
     mount(client);
     await openAcademicFields(user);
+    expect(
+      screen.queryByRole('combobox', { name: /^Course code/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: /^Course title/ }),
+    ).not.toBeInTheDocument();
     await choose(user, 'Academic year', '2024/2025');
     await choose(user, 'Degree programme', 'BSc');
     await choose(user, 'Semester', 'Semester 5');
-    await choose(user, 'Course code', 'EC5060');
-    expect(
-      screen.getByRole('combobox', { name: /^Course title/ }),
-    ).toHaveDisplayValue('Software Engineering');
-    await choose(user, 'Course title', 'EC5070');
-    expect(screen.getByRole('combobox', { name: /^Course code/ })).toHaveValue(
-      'EC5070',
-    );
     await choose(user, 'Examination type', 'Final');
     await choose(user, 'Examiner role', 'First Examiner');
+
+    const row1Course = screen.getByRole('combobox', {
+      name: 'Select course for paper 1',
+    });
+    await waitFor(() => expect(row1Course).toBeEnabled());
+    await user.selectOptions(row1Course, 'EC5060');
+    expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+      'EC5060 — Software Engineering',
+    );
+    await user.selectOptions(row1Course, 'EC5070');
+    expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+      'EC5070 — Computer Networks',
+    );
     await choose(user, 'Duration', '3');
-    await user.type(screen.getByLabelText(/^Title of paper/), 'Paper title');
-    await user.clear(screen.getByLabelText(/^Papers set/));
-    await user.type(screen.getByLabelText(/^Papers set/), '1');
+    await user.clear(screen.getByLabelText(/^Papers set — paper 1/));
+    await user.type(screen.getByLabelText(/^Papers set — paper 1/), '1');
+
+    // Add a second paper row with a different course in the same claim
+    await user.click(screen.getByRole('button', { name: '+ Add paper row' }));
+    const row2Course = screen.getByRole('combobox', {
+      name: 'Select course for paper 2',
+    });
+    await user.selectOptions(row2Course, 'EC5060');
+    expect(screen.getByLabelText(/^Title of paper — paper 2/)).toHaveValue(
+      'EC5060 — Software Engineering',
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /^Duration \(hours\) — paper 2/ }),
+      '3',
+    );
+    await user.clear(screen.getByLabelText(/^Papers set — paper 2/));
+    await user.type(screen.getByLabelText(/^Papers set — paper 2/), '1');
+
     expect(client.get).toHaveBeenCalledWith(
       '/requests/paper-marking/options/form-dropdowns',
       expect.any(Function),
@@ -169,10 +201,11 @@ describe('academic dropdowns in the claim form', () => {
       { semester: '5', departmentId: 'verified-department' },
     );
     expect(
-      within(
-        screen.getByRole('combobox', { name: /^Course code/ }),
-      ).queryByRole('option', { name: 'EC6010' }),
+      within(row1Course).queryByRole('option', {
+        name: /EC6010/,
+      }),
     ).not.toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     await screen.findByText(/Draft saved on the server/);
     expect(vi.mocked(client.post).mock.calls[0]?.[1]).toMatchObject({
@@ -181,11 +214,24 @@ describe('academic dropdowns in the claim form', () => {
         courseCode: 'EC5070',
         courseTitle: 'Computer Networks',
       },
-      papers: [{ durationHours: 3 }],
+      papers: [
+        {
+          courseCode: 'EC5070',
+          courseTitle: 'Computer Networks',
+          title: 'EC5070 — Computer Networks',
+          durationHours: 3,
+        },
+        {
+          courseCode: 'EC5060',
+          courseTitle: 'Software Engineering',
+          title: 'EC5060 — Software Engineering',
+          durationHours: 3,
+        },
+      ],
     });
   });
 
-  it('clears course and title when year, programme, or semester changes', async () => {
+  it('clears course selections on rows when year, programme, or semester changes', async () => {
     const user = userEvent.setup();
     mount(clientFor());
     await openAcademicFields(user);
@@ -197,19 +243,27 @@ describe('academic dropdowns in the claim form', () => {
       ['Degree programme', 'Postgraduate Engineering'],
       ['Semester', 'Semester 6'],
     ]) {
-      await choose(user, 'Course code', 'EC5060');
+      const courseSelect = screen.getByRole('combobox', {
+        name: 'Select course for paper 1',
+      });
+      await waitFor(() => expect(courseSelect).toBeEnabled());
+      await user.selectOptions(courseSelect, 'EC5060');
+      expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+        'EC5060 — Software Engineering',
+      );
       await choose(user, parent!, next!);
-      expect(
-        screen.getByRole('combobox', { name: /^Course code/ }),
-      ).toHaveValue('');
-      expect(
-        screen.getByRole('combobox', { name: /^Course title/ }),
-      ).toHaveValue('');
+      expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+        '',
+      );
     }
-    await choose(user, 'Course code', 'EC6010');
-    expect(
-      screen.getByRole('combobox', { name: /^Course title/ }),
-    ).toHaveDisplayValue('Operating Systems');
+    const sem6Select = screen.getByRole('combobox', {
+      name: 'Select course for paper 1',
+    });
+    await waitFor(() => expect(sem6Select).toBeEnabled());
+    await user.selectOptions(sem6Select, 'EC6010');
+    expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+      'EC6010 — Operating Systems',
+    );
   });
 
   it('preserves a valid draft while choices load and after asynchronous choices arrive', async () => {
@@ -224,25 +278,22 @@ describe('academic dropdowns in the claim form', () => {
     const year = screen.getByRole('combobox', { name: /^Academic year/ });
     expect(year).toHaveValue('2024/2025');
     expect(year).toBeDisabled();
-    expect(
-      screen.getByRole('combobox', { name: /^Course title/ }),
-    ).toHaveDisplayValue('Software Engineering');
+    expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+      'Saved paper',
+    );
     expect(screen.getByRole('combobox', { name: /^Duration/ })).toHaveValue(
       '3',
     );
     await act(async () => release(academicOptionsFixture));
     await waitFor(() => expect(year).toBeEnabled());
-    expect(screen.getByRole('combobox', { name: /^Course code/ })).toHaveValue(
-      'EC5060',
-    );
     expect(
-      screen.getByRole('combobox', { name: /^Course title/ }),
-    ).toHaveDisplayValue('Software Engineering');
+      screen.getByRole('combobox', { name: 'Select course for paper 1' }),
+    ).toHaveValue('EC5060');
     await user.click(screen.getByRole('button', { name: 'Save draft' }));
     await screen.findByText(/Draft saved on the server/);
     expect(vi.mocked(client.post).mock.calls[0]?.[1]).toMatchObject({
       metadata: savedForm().metadata,
-      papers: [{ durationHours: 3 }],
+      papers: [{ courseCode: 'EC5060', durationHours: 3 }],
     });
   });
 
@@ -260,10 +311,9 @@ describe('academic dropdowns in the claim form', () => {
         screen.getByRole('combobox', { name: /^Examiner role/ }),
       ).toBeEnabled(),
     );
-    expect(
-      screen.getByRole('combobox', { name: /^Course title/ }),
-    ).toHaveDisplayValue('Saved old title');
-    expect(screen.getByRole('option', { name: 'EC9000' })).toBeDisabled();
+    expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+      'Saved paper',
+    );
     await user.click(screen.getByRole('button', { name: 'Continue →' }));
     expect(
       screen.getByRole('link', {
@@ -308,15 +358,15 @@ describe('academic dropdowns in the claim form', () => {
         ).toBeEnabled(),
       );
       expect(
-        screen.getByRole('combobox', { name: /^Course code/ }),
+        screen.getByRole('combobox', { name: 'Select course for paper 1' }),
       ).toBeDisabled();
       expect(
         screen.getAllByText(
           'No courses are available for your department and semester.',
-        ),
-      ).toHaveLength(2);
+        ).length,
+      ).toBeGreaterThanOrEqual(1);
       expect(
-        screen.queryByRole('option', { name: 'EC5060' }),
+        screen.queryByRole('option', { name: /EC5060/ }),
       ).not.toBeInTheDocument();
     },
   );
@@ -342,10 +392,10 @@ describe('academic dropdowns in the claim form', () => {
     await choose(user, 'Semester', 'Semester 5');
     await screen.findByRole('button', { name: 'Retry course choices' });
     expect(
-      screen.getByRole('combobox', { name: /^Course code/ }),
+      screen.getByRole('combobox', { name: 'Select course for paper 1' }),
     ).toBeDisabled();
     expect(
-      screen.queryByRole('option', { name: 'EC5060' }),
+      screen.queryByRole('option', { name: /EC5060/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -354,7 +404,14 @@ describe('academic dropdowns in the claim form', () => {
     const view = mount(clientFor());
     await openAcademicFields(user);
     await choose(user, 'Semester', 'Semester 5');
-    await choose(user, 'Course code', 'EC5060');
+    const courseSelect = screen.getByRole('combobox', {
+      name: 'Select course for paper 1',
+    });
+    await waitFor(() => expect(courseSelect).toBeEnabled());
+    await user.selectOptions(courseSelect, 'EC5060');
+    expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
+      'EC5060 — Software Engineering',
+    );
     const nextClient = clientFor({
       staff: {
         ...profile,
@@ -375,13 +432,13 @@ describe('academic dropdowns in the claim form', () => {
       }),
     });
     view.rerender(page(nextClient));
-    await screen.findByRole('option', { name: 'CE5010' });
-    expect(screen.getByRole('combobox', { name: /^Course code/ })).toHaveValue(
-      '',
-    );
-    expect(screen.getByRole('combobox', { name: /^Course title/ })).toHaveValue(
-      '',
-    );
+    await screen.findByRole('option', {
+      name: 'CE5010 — Civil Engineering Course',
+    });
+    expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue('');
+    expect(
+      screen.getByRole('combobox', { name: 'Select course for paper 1' }),
+    ).toHaveValue('');
     expect(nextClient.get).toHaveBeenCalledWith(
       '/requests/paper-marking/options/form-dropdowns',
       expect.any(Function),

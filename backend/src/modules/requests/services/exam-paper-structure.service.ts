@@ -716,7 +716,7 @@ export class ExamPaperStructureService {
 
     const newStructure = this.paperStructureRepo.create({
       courseCode,
-      courseTitle: metadata?.courseTitle || row.title || courseCode,
+      courseTitle: row.courseTitle || row.title || metadata?.courseTitle || courseCode,
       academicYear: metadata.academicYear.trim(),
       semester: metadata.semester.trim(),
       examType: metadata.examType.trim(),

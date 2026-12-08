@@ -34,6 +34,8 @@ import {
 } from '../constants/examination-options.constant';
 import {
   EXAMINATION_DUTY_DOCUMENT_CATEGORIES,
+  EXAMINATION_DUTY_FINANCIAL_YEAR_OPTIONS,
+  EXAMINATION_DUTY_SERVICE_ROLES,
   EXAMINATION_DUTY_TYPES,
 } from '../constants/examination-duty-options.constant';
 
@@ -56,6 +58,8 @@ export class ExaminationDutyController {
       designations: DESIGNATION_OPTIONS,
       departments: FACULTY_DEPARTMENT_OPTIONS,
       staffMembers: STAFF_DIRECTORY_OPTIONS,
+      financialYears: EXAMINATION_DUTY_FINANCIAL_YEAR_OPTIONS,
+      serviceRoles: EXAMINATION_DUTY_SERVICE_ROLES,
       dutyTypes: EXAMINATION_DUTY_TYPES,
       academicYears: ACADEMIC_YEAR_OPTIONS,
       semesters: SEMESTER_OPTIONS,

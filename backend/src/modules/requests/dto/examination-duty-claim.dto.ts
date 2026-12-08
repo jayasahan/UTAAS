@@ -13,6 +13,64 @@ import {
 import { Type } from 'class-transformer';
 import { PersonalInfoDto, SupportingDocumentDto } from './create-paper-marking-claim.dto';
 
+export class ExaminationDutyServiceDetailsDto {
+  @ApiPropertyOptional({
+    example: '2026',
+    description: 'Financial year (මුදල් වර්ෂය)',
+  })
+  @IsOptional()
+  @IsString()
+  financialYear?: string;
+
+  @ApiPropertyOptional({
+    example: '02',
+    description: 'Programme code / name (වැඩ සටහන 02)',
+  })
+  @IsOptional()
+  @IsString()
+  programme?: string;
+
+  @ApiPropertyOptional({
+    example: '17',
+    description: 'Project code / name (ව්‍යාපෘතිය 17)',
+  })
+  @IsOptional()
+  @IsString()
+  project?: string;
+
+  @ApiPropertyOptional({
+    example: '1409 — Examination Duties',
+    description: 'Expenditure item / object code (වැය විෂය)',
+  })
+  @IsOptional()
+  @IsString()
+  expenditureItem?: string;
+
+  @ApiPropertyOptional({
+    example: 'End Semester Examination — Semester 5 (2025/2026)',
+    description: 'Examination name (පරීක්ෂණය)',
+  })
+  @IsOptional()
+  @IsString()
+  examination?: string;
+
+  @ApiPropertyOptional({
+    example: 'Faculty of Engineering — Hall A',
+    description: 'Examination centre / hall (විභාග මධ්‍යස්ථානය ශාලා)',
+  })
+  @IsOptional()
+  @IsString()
+  examinationCentreHall?: string;
+
+  @ApiPropertyOptional({
+    example: 'Invigilator',
+    description: 'Examination duty performed (ඉටු කළ විභාග සේවය)',
+  })
+  @IsOptional()
+  @IsString()
+  dutyPerformed?: string;
+}
+
 export class ExaminationDutyEntryDto {
   @ApiPropertyOptional({ example: '1', description: 'Client-side row identifier' })
   @IsOptional()
@@ -103,6 +161,15 @@ export class CreateExaminationDutyClaimDto {
   @Type(() => PersonalInfoDto)
   personal?: PersonalInfoDto;
 
+  @ApiPropertyOptional({
+    type: ExaminationDutyServiceDetailsDto,
+    description: 'Examination service details (examination, examination centre/hall, duty performed)',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ExaminationDutyServiceDetailsDto)
+  serviceDetails?: ExaminationDutyServiceDetailsDto;
+
   @ApiProperty({ type: [ExaminationDutyEntryDto], description: 'Examination duty entries claimed' })
   @IsArray()
   @ArrayMinSize(1)
@@ -134,6 +201,12 @@ export class SaveExaminationDutyDraftDto {
   @ValidateNested()
   @Type(() => PersonalInfoDto)
   personal?: PersonalInfoDto;
+
+  @ApiPropertyOptional({ type: ExaminationDutyServiceDetailsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ExaminationDutyServiceDetailsDto)
+  serviceDetails?: ExaminationDutyServiceDetailsDto;
 
   @ApiPropertyOptional({ type: [PartialExaminationDutyEntryDto] })
   @IsOptional()

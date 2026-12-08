@@ -53,6 +53,15 @@ const voucherDetailFields = [
   ['Description', 'description'],
   ['Payable to', 'payableTo'],
 ] as const;
+const serviceDetailFields = [
+  ['Financial year', 'financialYear'],
+  ['Programme', 'programme'],
+  ['Project', 'project'],
+  ['Expenditure item', 'expenditureItem'],
+  ['Examination', 'examination'],
+  ['Examination centre / hall', 'examinationCentreHall'],
+  ['Examination duty performed', 'dutyPerformed'],
+] as const;
 
 function SectionHeading({
   number: sectionNumber,
@@ -196,7 +205,14 @@ export function OfficerClaimReviewView({
                   description="Read-only values persisted with the submitted claim."
                 />
               </div>
-              <FieldList values={review.personal} fields={personalFields} />
+              <FieldList
+                values={review.personal}
+                fields={
+                  review.personal.address
+                    ? [...personalFields, ['Address', 'address'] as const]
+                    : personalFields
+                }
+              />
               {review.claimKind === 'paper-marking' && (
                 <div className="border-t border-border pt-5">
                   <h3 className="mb-4 font-semibold text-brand">
@@ -293,6 +309,17 @@ export function OfficerClaimReviewView({
                       description="Claimed examination duty sessions; the total below is confirmed by the server."
                     />
                   </div>
+                  {Object.values(review.serviceDetails).some(Boolean) && (
+                    <div className="space-y-3 border-b border-border pb-5">
+                      <h3 className="font-semibold text-brand">
+                        Examination service details
+                      </h3>
+                      <FieldList
+                        values={review.serviceDetails}
+                        fields={serviceDetailFields}
+                      />
+                    </div>
+                  )}
                   {review.duties.length === 0 ? (
                     <EmptyState title="No duty rows were returned">
                       <p>
@@ -380,8 +407,14 @@ export function OfficerClaimReviewView({
                         {review.papers.map((paper, index) => (
                           <tr key={`${review.id}-paper-${index + 1}`}>
                             <TableCell className="font-semibold text-brand">
-                              {paper.title ??
-                                `Paper ${index + 1} — title unavailable`}
+                              {paper.courseCode &&
+                              paper.title &&
+                              !paper.title
+                                .toUpperCase()
+                                .includes(paper.courseCode.toUpperCase())
+                                ? `${paper.courseCode} — ${paper.title}`
+                                : (paper.title ??
+                                  `Paper ${index + 1} — title unavailable`)}
                             </TableCell>
                             <TableCell>{paper.durationHours ?? '—'}</TableCell>
                             <TableCell>{paper.settingCount ?? '—'}</TableCell>

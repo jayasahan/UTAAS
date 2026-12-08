@@ -363,6 +363,100 @@ describe('authenticated request pages', () => {
     expect(screen.getByText('workshop-receipt.pdf')).toBeInTheDocument();
   });
 
+  it('renders examination service details and duty table for examination duty claims', async () => {
+    const detail = {
+      id: requestId,
+      trackingNumber: 'UT-2026-ED4',
+      status: 'UNDER_REVIEW',
+      currentStageKey: 'HEAD_OF_DEPARTMENT',
+      totalAmount: 1500,
+      formData: {
+        personal: {
+          fullName: 'Dr. Hansana H.A.J.',
+          designation: 'Senior Lecturer (Grade II)',
+          department: 'EIE',
+          staffId: 'ENG/AC/0101',
+          address: 'Faculty of Engineering, Hapugala, Galle',
+        },
+        serviceDetails: {
+          financialYear: '2026',
+          programme: '02',
+          project: '17',
+          expenditureItem: '1409 — Examination Duties',
+          examination: 'End Semester Examination — Semester 5',
+          examinationCentreHall: 'Faculty of Engineering — Hall A',
+          dutyPerformed: 'Hall Supervisor',
+        },
+        duties: [
+          {
+            id: '1',
+            date: '2026-11-20',
+            duty: 'EC5060 Hall A Supervision',
+            startTime: '09:00',
+            endTime: '12:00',
+            dutyType: 'Hall Supervisor',
+            remarks: 'Morning session',
+            amount: 1500,
+          },
+        ],
+        supportingDocuments: [],
+      },
+      createdAt: '2026-11-20T10:00:00.000Z',
+    };
+    const tracking = {
+      trackingNumber: 'UT-2026-ED4',
+      requestType: 'Examination Duty Reimbursement Claim',
+      status: 'UNDER_REVIEW',
+      totalAmount: 1500,
+      returningOfficerId: null,
+      currentStage: {
+        key: 'HEAD_OF_DEPARTMENT',
+        name: 'Head of the Department Recommendation',
+        order: 1,
+        assignedRole: 'HOD',
+      },
+      stages: [],
+    };
+    const history = {
+      requestId,
+      trackingNumber: 'UT-2026-ED4',
+      events: [],
+    };
+    const fetcher = vi.fn((input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith(`/requests/paper-marking/${requestId}`))
+        return Promise.resolve(ok(detail));
+      if (url.endsWith(`/requests/${requestId}/tracking`))
+        return Promise.resolve(ok(tracking));
+      if (url.endsWith(`/requests/${requestId}/history`))
+        return Promise.resolve(ok(history));
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetcher);
+
+    renderWithSession(
+      <Routes>
+        <Route path="/requests/:requestId" element={<RequestDetailPage />} />
+      </Routes>,
+      `/requests/${requestId}`,
+    );
+
+    expect(
+      await screen.findByText('Examination duty particulars'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Faculty of Engineering, Hapugala, Galle'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('1409 — Examination Duties')).toBeInTheDocument();
+    expect(
+      screen.getByText('End Semester Examination — Semester 5'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Faculty of Engineering — Hall A'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('EC5060 Hall A Supervision')).toBeInTheDocument();
+  });
+
   it('displays personal reference titles for submitted and draft requests across all claim types', async () => {
     const fetcher = vi.fn().mockResolvedValue(
       ok({

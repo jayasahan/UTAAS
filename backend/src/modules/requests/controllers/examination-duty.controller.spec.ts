@@ -33,6 +33,8 @@ describe('ExaminationDutyController', () => {
     expect(result.designations.length).toBeGreaterThan(0);
     expect(result.departments.length).toBeGreaterThan(0);
     expect(result.staffMembers.length).toBeGreaterThan(0);
+    expect(result.financialYears.length).toBeGreaterThan(0);
+    expect(result.serviceRoles.length).toBeGreaterThan(0);
     expect(result.dutyTypes.length).toBeGreaterThan(0);
     expect(result.documentCategories.length).toBeGreaterThan(0);
     expect(result.userDepartmentCode).toBe('EIE');

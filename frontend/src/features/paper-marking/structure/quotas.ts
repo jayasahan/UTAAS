@@ -1,4 +1,4 @@
-import type { FieldError, PaperRow } from '../model';
+import { extractCourseCode, type FieldError, type PaperRow } from '../model';
 import type { PaperStructureResponse } from './contracts';
 
 /** Mirrors submission's exclusion of ALL claims belonging to the current applicant. */
@@ -21,6 +21,8 @@ export function settingAvailability(
 }
 // Structural input accepts shared rows added to the claim model in PR #64.
 type SettingQuotaRow = Pick<PaperRow, 'id' | 'settingCount'> & {
+  courseCode?: string;
+  title?: string;
   settingShare?: {
     isShared?: boolean;
     questionsClaimed?: number | string;
@@ -32,6 +34,30 @@ type SettingQuotaRow = Pick<PaperRow, 'id' | 'settingCount'> & {
     totalQuestions?: number;
   };
 };
+
+export function rowCourseCode(
+  row: { courseCode?: string; title?: string },
+  fallbackCourseCode = '',
+): string {
+  const direct = row.courseCode?.trim().toUpperCase();
+  if (direct) return direct;
+  const extracted = row.title ? extractCourseCode(row.title) : '';
+  if (extracted) return extracted;
+  return fallbackCourseCode.trim().toUpperCase();
+}
+
+export function settingQuotaErrorsByCourse(
+  papers: SettingQuotaRow[],
+  structuresByCourse: Readonly<Record<string, PaperStructureResponse | null>>,
+  examinerId?: string,
+  fallbackCourseCode = '',
+): FieldError[] {
+  return papers.flatMap((row) => {
+    const code = rowCourseCode(row, fallbackCourseCode);
+    const data = code ? (structuresByCourse[code] ?? null) : null;
+    return settingQuotaErrors([row], data, examinerId);
+  });
+}
 export function settingQuotaErrors(
   papers: SettingQuotaRow[],
   data: PaperStructureResponse | null,

@@ -20,8 +20,15 @@ import type {
 } from '../model';
 import { quantityLabels } from '../validation';
 import { OptionSelect } from '../../../components/common/OptionSelect';
-import type { PaperDurationOption, QuantityPresets } from '../academicOptions';
+import type {
+  CourseModuleOption,
+  PaperDurationOption,
+  QuantityPresets,
+} from '../academicOptions';
 import { DEFAULT_QUANTITY_PRESETS } from '../academicOptions';
+import { formatPaperCourseLabel } from '../model';
+import type { PaperStructureResponse } from '../structure/contracts';
+import { rowCourseCode, settingAvailability } from '../structure/quotas';
 
 export function QuantitySelector({
   id,
@@ -99,12 +106,19 @@ export function PaymentTable({
   rates,
   errors,
   onChange,
+  onSelectCourse,
   onAdd,
   onRemove,
+  courses = [],
+  courseMessage = '',
+  coursesLoading = false,
   durations,
   durationsReady,
   settingUnavailable = false,
   totalQuestions,
+  structureByCourse,
+  examinerId,
+  fallbackCourseCode = '',
   onShareChange = () => {},
   quantityPresets,
 }: {
@@ -112,12 +126,23 @@ export function PaymentTable({
   rates?: VerifiedRates;
   errors: FieldError[];
   onChange: (id: string, key: EditablePaperField, value: string) => void;
+  onSelectCourse?: (
+    id: string,
+    courseCode: string,
+    courseTitle: string,
+  ) => void;
   onAdd: () => void;
   onRemove: (id: string) => void;
+  courses?: readonly CourseModuleOption[];
+  courseMessage?: string;
+  coursesLoading?: boolean;
   durations: readonly PaperDurationOption[];
   durationsReady: boolean;
   settingUnavailable?: boolean;
   totalQuestions?: number | undefined;
+  structureByCourse?: Readonly<Record<string, PaperStructureResponse | null>>;
+  examinerId?: string | undefined;
+  fallbackCourseCode?: string;
   onShareChange?: (
     id: string,
     key: 'settingShare' | 'markingShare',
@@ -125,7 +150,28 @@ export function PaymentTable({
   ) => void;
   quantityPresets?: QuantityPresets | undefined;
 }) {
-  function shareControls(row: PaperRow, key: 'settingShare' | 'markingShare') {
+  function rowStructureContext(row: PaperRow) {
+    if (!structureByCourse) {
+      return {
+        rowTotalQuestions: totalQuestions,
+        rowSettingUnavailable: settingUnavailable,
+      };
+    }
+    const code = rowCourseCode(row, fallbackCourseCode);
+    const structure = code ? (structureByCourse[code] ?? null) : null;
+    const rowTotalQuestions = structure?.exists
+      ? structure.paperStructure.totalQuestions
+      : undefined;
+    const rowSettingUnavailable =
+      settingAvailability(structure, examinerId)?.wholePaperAvailable === false;
+    return { rowTotalQuestions, rowSettingUnavailable };
+  }
+
+  function shareControls(
+    row: PaperRow,
+    key: 'settingShare' | 'markingShare',
+    rowTotalQuestions: number | undefined,
+  ) {
     const share = row[key];
     const label =
       key === 'settingShare' ? 'Share paper setting' : 'Share script marking';
@@ -136,9 +182,9 @@ export function PaymentTable({
           id={fieldId}
           label={label}
           checked={Boolean(share?.isShared)}
-          disabled={!totalQuestions}
+          disabled={!rowTotalQuestions}
           hint={
-            totalQuestions
+            rowTotalQuestions
               ? 'Enter the number of questions you are responsible for. The server checks the shared allocation.'
               : 'A registered paper structure is required before entering a shared allocation.'
           }
@@ -146,10 +192,10 @@ export function PaymentTable({
             onShareChange(
               row.id,
               key,
-              event.target.checked && totalQuestions
+              event.target.checked && rowTotalQuestions
                 ? {
                     isShared: true,
-                    totalQuestions,
+                    totalQuestions: rowTotalQuestions,
                     questionsClaimed: '0',
                   }
                 : undefined,
@@ -162,11 +208,11 @@ export function PaymentTable({
             label={`${key === 'settingShare' ? 'Questions you will set' : 'Questions you will mark'} — paper`}
             type="number"
             min={0}
-            max={totalQuestions}
+            max={rowTotalQuestions}
             step={1}
             inputMode="numeric"
             value={share.questionsClaimed}
-            hint={`Registered total: ${totalQuestions} questions.`}
+            hint={`Registered total: ${rowTotalQuestions} questions.`}
             {...(errors.find((error) => error.field === `${fieldId}-questions`)
               ? {
                   error: errors.find(
@@ -177,7 +223,7 @@ export function PaymentTable({
             onChange={(event) =>
               onShareChange(row.id, key, {
                 ...share,
-                totalQuestions: totalQuestions!,
+                totalQuestions: rowTotalQuestions!,
                 questionsClaimed: event.target.value,
               })
             }
@@ -188,14 +234,95 @@ export function PaymentTable({
   }
   const presets = quantityPresets ?? DEFAULT_QUANTITY_PRESETS;
 
+  function paperTitleField(row: PaperRow, index: number) {
+    const id = `${row.id}-title`;
+    const error = errors.find((item) => item.field === id);
+    const matchedCode = rowCourseCode(row);
+    const matchedCourse = matchedCode
+      ? courses.find(
+          (course) => course.code.toUpperCase() === matchedCode.toUpperCase(),
+        )
+      : undefined;
+    const preservedUnavailableCourse =
+      !coursesLoading &&
+      Boolean(matchedCode) &&
+      !courseMessage &&
+      courses.length > 0 &&
+      !matchedCourse;
+    const hint = courseMessage
+      ? courseMessage
+      : preservedUnavailableCourse
+        ? 'Your current course is preserved. Choose an available course before continuing.'
+        : undefined;
+    return (
+      <FormField
+        id={id}
+        label={`Title of paper — paper ${index + 1}`}
+        hint={hint}
+        error={error?.message}
+        required
+      >
+        <div className="relative flex items-center w-full min-w-64">
+          <input
+            id={id}
+            type="text"
+            value={row.title}
+            required
+            maxLength={200}
+            placeholder={
+              coursesLoading
+                ? 'Loading course choices…'
+                : courses.length > 0
+                  ? 'Select course or enter paper title'
+                  : 'Enter paper title'
+            }
+            aria-invalid={error ? true : undefined}
+            className="field-control pr-8 w-full"
+            onChange={(event) => onChange(row.id, 'title', event.target.value)}
+          />
+          <select
+            id={`${id}-course-dropdown`}
+            aria-label={`Select course for paper ${index + 1}`}
+            tabIndex={-1}
+            disabled={coursesLoading || courses.length === 0}
+            value={matchedCourse?.code ?? ''}
+            className="absolute right-1 w-6 h-7 text-xs bg-transparent border-none text-slate-500 hover:text-slate-800 cursor-pointer focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+            onChange={(event) => {
+              const code = event.target.value;
+              const selected = courses.find((course) => course.code === code);
+              if (!selected) return;
+              if (onSelectCourse) {
+                onSelectCourse(row.id, selected.code, selected.title);
+              } else {
+                onChange(
+                  row.id,
+                  'title',
+                  formatPaperCourseLabel(selected.code, selected.title),
+                );
+              }
+            }}
+          >
+            <option value="" disabled hidden>
+              ▼
+            </option>
+            {courses.map((course) => (
+              <option key={course.code} value={course.code}>
+                {formatPaperCourseLabel(course.code, course.title)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </FormField>
+    );
+  }
+
   function quantityField(
     row: PaperRow,
     index: number,
-    key:
-      | keyof typeof quantityLabels
-      | 'assessmentQuantity',
+    key: keyof typeof quantityLabels | 'assessmentQuantity',
     label: string,
     presetList: string[],
+    rowSettingUnavailable: boolean,
   ) {
     const id = `${row.id}-${key}`;
     const error = errors.find((item) => item.field === id);
@@ -208,10 +335,10 @@ export function PaymentTable({
         required
         disabled={
           key === 'settingCount' &&
-          settingUnavailable &&
+          rowSettingUnavailable &&
           Number(row.settingCount) === 0
         }
-        {...(key === 'settingCount' && settingUnavailable
+        {...(key === 'settingCount' && rowSettingUnavailable
           ? {
               hint: 'Whole-paper setting is unavailable. Clear it to 0 or enter your question allocation using Share paper setting below.',
             }
@@ -219,49 +346,6 @@ export function PaymentTable({
         className="min-w-32"
         {...(error ? { error: error.message } : {})}
         onChange={(val) => onChange(row.id, key, val)}
-      />
-    );
-  }
-
-  function field(
-    row: PaperRow,
-    index: number,
-    key:
-      | keyof typeof quantityLabels
-      | 'title'
-      | 'durationHours'
-      | 'assessmentQuantity',
-    label: string,
-    integer = true,
-  ) {
-    const id = `${row.id}-${key}`;
-    const error = errors.find((item) => item.field === id);
-    return (
-      <Input
-        id={id}
-        label={`${label} — paper ${index + 1}`}
-        value={row[key]}
-        required
-        disabled={
-          key === 'settingCount' &&
-          settingUnavailable &&
-          Number(row.settingCount) === 0
-        }
-        {...(key === 'settingCount' && settingUnavailable
-          ? {
-              hint: 'Whole-paper setting is unavailable. Clear it to 0 or enter your question allocation using Share paper setting below.',
-              max: 0,
-            }
-          : {})}
-        maxLength={key === 'title' ? 200 : 16}
-        className={key === 'title' ? 'min-w-48' : 'min-w-32'}
-        {...(key === 'title'
-          ? {}
-          : {
-              inputMode: integer ? ('numeric' as const) : ('decimal' as const),
-            })}
-        {...(error ? { error: error.message } : {})}
-        onChange={(event) => onChange(row.id, key, event.target.value)}
       />
     );
   }
@@ -324,152 +408,171 @@ export function PaymentTable({
             </tr>
           </thead>
           <tbody>
-            {papers.map((row, index) => (
-              <tr key={row.id} className="even:bg-slate-50">
-                <TableCell>
-                  {field(row, index, 'title', 'Title of paper')}
-                </TableCell>
-                <TableCell>
-                  <OptionSelect
-                    id={`${row.id}-durationHours`}
-                    label={`Duration (hours) — paper ${index + 1}`}
-                    value={
-                      row.durationHours &&
-                      Number.isFinite(Number(row.durationHours))
-                        ? String(Number(row.durationHours))
-                        : row.durationHours
-                    }
-                    options={durations.map((duration) => ({
-                      value: String(duration.hours),
-                      label: duration.label,
-                    }))}
-                    placeholder={
-                      !durationsReady
-                        ? 'Load academic choices'
-                        : durations.length
-                          ? 'Select duration'
-                          : 'No durations available'
-                    }
-                    disabled={!durationsReady || durations.length === 0}
-                    required
-                    className="min-w-48"
-                    {...(errors.find(
-                      (error) => error.field === `${row.id}-durationHours`,
-                    )
-                      ? {
-                          error: errors.find(
-                            (error) =>
-                              error.field === `${row.id}-durationHours`,
-                          )!.message,
-                        }
-                      : {})}
-                    onChange={(event) =>
-                      onChange(row.id, 'durationHours', event.target.value)
-                    }
-                  />
-                </TableCell>
-                {(
-                  [
-                    { key: 'settingCount' as const, optList: presets.paperSetting },
-                    { key: 'moderationCount' as const, optList: presets.paperModeration },
-                    { key: 'translationCount' as const, optList: presets.paperTranslation },
-                  ]
-                ).map(({ key, optList }) => (
-                  <TableCell key={key}>
-                    {quantityField(row, index, key, quantityLabels[key], optList)}
-                    {key === 'settingCount' &&
-                      shareControls(row, 'settingShare')}
-                  </TableCell>
-                ))}
-                <TableCell>
-                  {formatEstimate(
-                    estimatePaperBreakdown(row, rates)?.preparation ?? null,
-                  )}
-                </TableCell>
-                <TableCell>
-                  {quantityField(
-                    row,
-                    index,
-                    'scriptCount',
-                    quantityLabels.scriptCount,
-                    presets.scriptsMarked,
-                  )}
-                  {shareControls(row, 'markingShare')}
-                </TableCell>
-                <TableCell>
-                  {quantityField(
-                    row,
-                    index,
-                    'secondMarkingCount',
-                    quantityLabels.secondMarkingCount,
-                    presets.secondMarking,
-                  )}
-                </TableCell>
-                <TableCell>
-                  {rates
-                    ? `${formatEstimate(rates.marking)} / script · ${formatEstimate(rates.secondMarking)} / script`
-                    : 'Unavailable'}
-                </TableCell>
-                <TableCell>
-                  {formatEstimate(
-                    estimatePaperBreakdown(row, rates)?.marking ?? null,
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Select
-                    id={`${row.id}-assessmentUnit`}
-                    label={`Assessment unit — paper ${index + 1}`}
-                    value={row.assessmentUnit}
-                    onChange={(event) =>
-                      onChange(row.id, 'assessmentUnit', event.target.value)
-                    }
-                    className="min-w-40"
-                  >
-                    <option value="candidates">Candidates</option>
-                    <option value="hours">Hours</option>
-                  </Select>
-                </TableCell>
-                <TableCell>
-                  {quantityField(
-                    row,
-                    index,
-                    'assessmentQuantity',
-                    `Assessment ${row.assessmentUnit}`,
-                    row.assessmentUnit === 'candidates'
-                      ? presets.assessmentCandidates
-                      : ['0', '1', '2', '3', '4', '5', '6', '8', '10', '12'],
-                  )}
-                </TableCell>
-                <TableCell>
-                  {rates
-                    ? formatEstimate(
-                        row.assessmentUnit === 'hours'
-                          ? rates.assessmentPerHour
-                          : rates.assessmentPerCandidate,
+            {papers.map((row, index) => {
+              const { rowTotalQuestions, rowSettingUnavailable } =
+                rowStructureContext(row);
+              return (
+                <tr key={row.id} className="even:bg-slate-50">
+                  <TableCell>{paperTitleField(row, index)}</TableCell>
+                  <TableCell>
+                    <OptionSelect
+                      id={`${row.id}-durationHours`}
+                      label={`Duration (hours) — paper ${index + 1}`}
+                      value={
+                        row.durationHours &&
+                        Number.isFinite(Number(row.durationHours))
+                          ? String(Number(row.durationHours))
+                          : row.durationHours
+                      }
+                      options={durations.map((duration) => ({
+                        value: String(duration.hours),
+                        label: duration.label,
+                      }))}
+                      placeholder={
+                        !durationsReady
+                          ? 'Load academic choices'
+                          : durations.length
+                            ? 'Select duration'
+                            : 'No durations available'
+                      }
+                      disabled={!durationsReady || durations.length === 0}
+                      required
+                      className="min-w-48"
+                      {...(errors.find(
+                        (error) => error.field === `${row.id}-durationHours`,
                       )
-                    : 'Unavailable'}
-                </TableCell>
-                <TableCell>
-                  {formatEstimate(
-                    estimatePaperBreakdown(row, rates)?.assessment ?? null,
-                  )}
-                </TableCell>
-                <TableCell className="bg-success-subtle font-semibold">
-                  {formatEstimate(
-                    estimatePaperBreakdown(row, rates)?.total ?? null,
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Remove paper ${index + 1}`}
-                    onClick={() => onRemove(row.id)}
-                  >
-                    Remove
-                  </Button>
-                </TableCell>
-              </tr>
-            ))}
+                        ? {
+                            error: errors.find(
+                              (error) =>
+                                error.field === `${row.id}-durationHours`,
+                            )!.message,
+                          }
+                        : {})}
+                      onChange={(event) =>
+                        onChange(row.id, 'durationHours', event.target.value)
+                      }
+                    />
+                  </TableCell>
+                  {[
+                    {
+                      key: 'settingCount' as const,
+                      optList: presets.paperSetting,
+                    },
+                    {
+                      key: 'moderationCount' as const,
+                      optList: presets.paperModeration,
+                    },
+                    {
+                      key: 'translationCount' as const,
+                      optList: presets.paperTranslation,
+                    },
+                  ].map(({ key, optList }) => (
+                    <TableCell key={key}>
+                      {quantityField(
+                        row,
+                        index,
+                        key,
+                        quantityLabels[key],
+                        optList,
+                        rowSettingUnavailable,
+                      )}
+                      {key === 'settingCount' &&
+                        shareControls(row, 'settingShare', rowTotalQuestions)}
+                    </TableCell>
+                  ))}
+                  <TableCell>
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.preparation ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {quantityField(
+                      row,
+                      index,
+                      'scriptCount',
+                      quantityLabels.scriptCount,
+                      presets.scriptsMarked,
+                      rowSettingUnavailable,
+                    )}
+                    {shareControls(row, 'markingShare', rowTotalQuestions)}
+                  </TableCell>
+                  <TableCell>
+                    {quantityField(
+                      row,
+                      index,
+                      'secondMarkingCount',
+                      quantityLabels.secondMarkingCount,
+                      presets.secondMarking,
+                      rowSettingUnavailable,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {rates
+                      ? `${formatEstimate(rates.marking)} / script · ${formatEstimate(rates.secondMarking)} / script`
+                      : 'Unavailable'}
+                  </TableCell>
+                  <TableCell>
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.marking ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Select
+                      id={`${row.id}-assessmentUnit`}
+                      label={`Assessment unit — paper ${index + 1}`}
+                      value={row.assessmentUnit}
+                      onChange={(event) =>
+                        onChange(row.id, 'assessmentUnit', event.target.value)
+                      }
+                      className="min-w-40"
+                    >
+                      <option value="candidates">Candidates</option>
+                      <option value="hours">Hours</option>
+                    </Select>
+                  </TableCell>
+                  <TableCell>
+                    {quantityField(
+                      row,
+                      index,
+                      'assessmentQuantity',
+                      `Assessment ${row.assessmentUnit}`,
+                      row.assessmentUnit === 'candidates'
+                        ? presets.assessmentCandidates
+                        : ['0', '1', '2', '3', '4', '5', '6', '8', '10', '12'],
+                      rowSettingUnavailable,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {rates
+                      ? formatEstimate(
+                          row.assessmentUnit === 'hours'
+                            ? rates.assessmentPerHour
+                            : rates.assessmentPerCandidate,
+                        )
+                      : 'Unavailable'}
+                  </TableCell>
+                  <TableCell>
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.assessment ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell className="bg-success-subtle font-semibold">
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.total ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Remove paper ${index + 1}`}
+                      onClick={() => onRemove(row.id)}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
+                </tr>
+              );
+            })}
           </tbody>
         </Table>
       </div>

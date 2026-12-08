@@ -240,13 +240,11 @@ export function AcademicFields({
   value,
   errors,
   onChange,
-  onCourseChange,
   choices,
 }: {
   value: AcademicInformation;
   errors: FieldError[];
   onChange: (key: keyof AcademicInformation, value: string) => void;
-  onCourseChange: (code: string, title: string) => void;
   choices: ReturnType<typeof useAcademicOptions>;
 }) {
   const options = choices.data;
@@ -257,18 +255,6 @@ export function AcademicFields({
     examType: options?.examTypes ?? [],
     examinerRole: options?.examinerRoles ?? [],
   };
-  const selectCourse = (code: string) => {
-    const course = choices.courses.find((course) => course.code === code);
-    onCourseChange(course?.code ?? '', course?.title ?? '');
-  };
-  const selectedCourse = choices.courses.find(
-    (course) => course.code === value.courseCode,
-  );
-  const courseTitleValue = value.courseTitle
-    ? selectedCourse?.title === value.courseTitle
-      ? value.courseCode
-      : '__current-course-title__'
-    : '';
   const loading = choices.status === 'loading';
   const missingChoices =
     options &&
@@ -311,25 +297,19 @@ export function AcademicFields({
           </Button>
         </div>
       )}
-      {(Object.keys(academicLabels) as (keyof AcademicInformation)[]).map(
+      {(Object.keys(academicLabels) as (keyof typeof academicLabels)[]).map(
         (key) => {
           const error = errors.find((error) => error.field === key)?.message;
-          const courseField = key === 'courseCode' || key === 'courseTitle';
-          const entries = courseField
-            ? choices.courses.map((course) => ({
-                value: course.code,
-                label: key === 'courseCode' ? course.code : course.title,
-              }))
-            : fieldChoices[key].map((value) => ({ value, label: value }));
+          const entries = fieldChoices[key].map((entry) => ({
+            value: entry,
+            label: entry,
+          }));
           return (
             <OptionSelect
               key={key}
               id={key}
               label={academicLabels[key]}
-              value={key === 'courseTitle' ? courseTitleValue : value[key]}
-              {...(key === 'courseTitle'
-                ? { currentLabel: value.courseTitle }
-                : {})}
+              value={value[key]}
               options={entries}
               placeholder={
                 loading
@@ -341,22 +321,14 @@ export function AcademicFields({
               disabled={choices.status !== 'ready' || entries.length === 0}
               required
               {...(error ? { error } : {})}
-              {...(courseField && choices.courseMessage
-                ? { hint: choices.courseMessage }
-                : {})}
-              {...(!courseField &&
-              !loading &&
+              {...(!loading &&
               value[key] &&
               !entries.some((entry) => entry.value === value[key])
                 ? {
                     hint: 'Your current value is preserved. Choose an available value before continuing.',
                   }
                 : {})}
-              onChange={(event) =>
-                courseField
-                  ? selectCourse(event.target.value)
-                  : onChange(key, event.target.value)
-              }
+              onChange={(event) => onChange(key, event.target.value)}
             />
           );
         },
@@ -364,7 +336,8 @@ export function AcademicFields({
       {choices.status === 'ready' &&
         choices.courseMessage &&
         value.semester && (
-          <div className="lg:col-span-2">
+          <div className="space-y-2 lg:col-span-2" role="status">
+            <p className="text-sm text-muted">{choices.courseMessage}</p>
             <Button variant="secondary" onClick={choices.retry}>
               Retry course choices
             </Button>

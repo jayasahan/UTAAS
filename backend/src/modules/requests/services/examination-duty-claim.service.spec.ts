@@ -91,8 +91,22 @@ describe('ExaminationDutyClaimService', () => {
   });
 
   it('should save a new draft and compute totalAmount server-side', async () => {
+    const serviceDetails = {
+      financialYear: '2026',
+      programme: '02',
+      project: '17',
+      expenditureItem: '1409 — Examination Duties',
+      examination: 'End Semester Examination — Semester 5 (2025/2026)',
+      examinationCentreHall: 'Faculty of Engineering — Hall A',
+      dutyPerformed: 'Invigilator',
+    };
     const saved = await service.saveDraft(mockUser, {
-      personal: { fullName: 'Dr. Hansana H.A.J.', department: 'EIE' },
+      personal: {
+        fullName: 'Dr. Hansana H.A.J.',
+        department: 'EIE',
+        address: 'Faculty of Engineering, Hapugala, Galle',
+      },
+      serviceDetails,
       duties: [
         { date: '2026-11-20', duty: 'Morning Invigilation', startTime: '09:00', endTime: '12:00', amount: 1500, dutyType: 'Chief Invigilator' },
         { date: '2026-11-21', duty: 'Afternoon Invigilation', startTime: '13:30', endTime: '16:30', amount: 1200, dutyType: 'Invigilator' },
@@ -103,6 +117,7 @@ describe('ExaminationDutyClaimService', () => {
     expect(saved.currentStageKey).toBe('DRAFT');
     expect(saved.totalAmount).toBe(2700);
     expect(saved.trackingNumber).toBe('UTR-2026-0201');
+    expect(saved.formData.serviceDetails).toEqual(serviceDetails);
   });
 
   it('should update an existing draft and preserve existing supporting documents', async () => {
@@ -111,7 +126,14 @@ describe('ExaminationDutyClaimService', () => {
       applicantId: mockUser.id,
       status: RequestStatus.DRAFT,
       currentStageKey: 'DRAFT',
-      formData: { supportingDocuments: [{ name: 'timetable.pdf', url: '/u/timetable.pdf', documentType: 'EXAM_TIMETABLE' }] },
+      formData: {
+        serviceDetails: {
+          examination: 'End Semester Examination',
+          examinationCentreHall: 'Hall A',
+          dutyPerformed: 'Hall Supervisor',
+        },
+        supportingDocuments: [{ name: 'timetable.pdf', url: '/u/timetable.pdf', documentType: 'EXAM_TIMETABLE' }],
+      },
     });
 
     const updated = await service.saveDraft(
@@ -124,10 +146,20 @@ describe('ExaminationDutyClaimService', () => {
 
     expect(updated.totalAmount).toBe(1800);
     expect(updated.formData.supportingDocuments).toHaveLength(1);
+    expect(updated.formData.serviceDetails.examination).toBe('End Semester Examination');
     expect(mockTrackingService.generateTrackingNumber).not.toHaveBeenCalled();
   });
 
   it('should submit a valid examination duty claim and route to HEAD_OF_DEPARTMENT', async () => {
+    const serviceDetails = {
+      financialYear: '2026',
+      programme: '02',
+      project: '17',
+      expenditureItem: '1409 — Examination Duties',
+      examination: 'End Semester Examination — Semester 5 (2025/2026)',
+      examinationCentreHall: 'Faculty of Engineering — Hall A',
+      dutyPerformed: 'Hall Supervisor',
+    };
     mockManager.findOne.mockResolvedValue({
       id: 'req-submitted-1',
       trackingNumber: 'UTR-2026-0201',
@@ -138,6 +170,7 @@ describe('ExaminationDutyClaimService', () => {
 
     const result = await service.submitClaim(mockUser, {
       personal: { fullName: 'Dr. Hansana H.A.J.', designation: 'Senior Lecturer', department: 'EIE', staffId: 'ENG/AC/0101' },
+      serviceDetails,
       duties: [
         { date: '2026-11-20', duty: 'EC5060 Final Exam', startTime: '09:00', endTime: '12:00', amount: 1500, dutyType: 'Chief Invigilator' },
       ],
@@ -148,6 +181,7 @@ describe('ExaminationDutyClaimService', () => {
     expect(result.currentStageKey).toBe('HEAD_OF_DEPARTMENT');
     expect(result.totalAmount).toBe(1500);
     expect(mockManager.save).toHaveBeenCalledTimes(3);
+    expect(mockManager.save.mock.calls[0][1].formData.serviceDetails).toEqual(serviceDetails);
   });
 
   it('should reject submission when endTime is not after startTime, amount is zero, or declaration is false', async () => {

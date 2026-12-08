@@ -201,9 +201,12 @@ describe('paper structure integration with claim workflow', () => {
     open(client);
     await payment(user);
     await screen.findByText('Dr. Registrar');
-    fireEvent.change(screen.getByLabelText(/^Course code/), {
-      target: { value: 'EC5070' },
-    });
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Select course for paper 1' }),
+      {
+        target: { value: 'EC5070' },
+      },
+    );
     await waitFor(() =>
       expect(
         vi
