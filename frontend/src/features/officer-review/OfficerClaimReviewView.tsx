@@ -35,7 +35,6 @@ const personalFields = [
   ['Designation', 'designation'],
   ['Department', 'department'],
   ['Staff ID', 'staffId'],
-  ['Private reference title', 'referenceTitle'],
 ] as const;
 const academicFields = [
   ['Academic year', 'academicYear'],

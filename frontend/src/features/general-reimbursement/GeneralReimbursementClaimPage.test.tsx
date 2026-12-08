@@ -152,6 +152,10 @@ describe('GeneralReimbursementClaimPage', () => {
         'Dr. Hansana H.A.J.',
       ),
     );
+    await user.type(
+      screen.getByLabelText(/^My Reference Title/),
+      'Lab Consumables Nov 2026',
+    );
 
     await user.click(
       screen.getByRole('button', { name: 'Next: Claim details' }),
@@ -219,6 +223,7 @@ describe('GeneralReimbursementClaimPage', () => {
     expect(submitCall).toBeDefined();
     expect(String(submitCall?.[0])).toContain(`draftId=${draftId}`);
     const body = JSON.parse(String(submitCall?.[1]?.body)) as {
+      personal?: { referenceTitle?: string };
       expenses: Array<{
         description: string;
         amount: number;
@@ -227,6 +232,7 @@ describe('GeneralReimbursementClaimPage', () => {
       supportingDocuments: Array<{ name: string }>;
       declaration: boolean;
     };
+    expect(body.personal?.referenceTitle).toBe('Lab Consumables Nov 2026');
     expect(body.declaration).toBe(true);
     expect(body.expenses).toEqual([
       expect.objectContaining({

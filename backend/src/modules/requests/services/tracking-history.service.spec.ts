@@ -281,12 +281,35 @@ describe('TrackingHistoryService', () => {
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].trackingNumber).toBe('UTR-2026-0001');
+      expect(result.data[0].referenceTitle).toBeNull();
       expect(result.meta.total).toBe(1);
+    });
+
+    it('should return applicant personal referenceTitle when set on any claim form', async () => {
+      const titledRequest = {
+        ...sampleRequest,
+        formData: {
+          personal: { referenceTitle: '  Galle to Jaffna Travel Expenses  ' },
+        },
+      };
+      mockRequestRepo.findAndCount.mockResolvedValueOnce([[titledRequest], 1]);
+
+      const result = await service.getMyRequests(mockApplicant, 1, 10);
+
+      expect(result.data[0].referenceTitle).toBe('Galle to Jaffna Travel Expenses');
     });
   });
 
   describe('getPendingQueue', () => {
-    it('should return pending queue for HOD scoped to department', async () => {
+    it('should return pending queue for HOD scoped to department without exposing private referenceTitle', async () => {
+      const titledRequest = {
+        ...sampleRequest,
+        formData: {
+          personal: { referenceTitle: 'Private applicant label' },
+          metadata: { courseCode: 'EC5060' },
+        },
+      };
+      mockQueryBuilder.getManyAndCount.mockResolvedValueOnce([[titledRequest], 1]);
       const hodUser: User = {
         ...mockApplicant,
         id: 'hod-1',
@@ -298,6 +321,7 @@ describe('TrackingHistoryService', () => {
 
       expect(mockRequestRepo.createQueryBuilder).toHaveBeenCalled();
       expect(result.data).toHaveLength(1);
+      expect(result.data[0]).not.toHaveProperty('referenceTitle');
       expect(result.meta.total).toBe(1);
     });
 

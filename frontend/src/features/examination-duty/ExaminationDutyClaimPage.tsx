@@ -561,6 +561,7 @@ export function ExaminationDutyClaimPage() {
           departments={departments}
           staffMembers={staffMembers}
           onChange={changePersonal}
+          referenceTitlePlaceholder="e.g., Semester 5 Exam Invigilation"
           nextStepsSummary="Step 2: Duty and payment details · Step 3: Supporting documents · Step 4: Review and submit"
         />
       )}
@@ -825,12 +826,10 @@ export function ExaminationDutyClaimPage() {
               <SummaryValue label="Designation" value={personal.designation} />
               <SummaryValue label="Department" value={personal.department} />
               <SummaryValue label="Staff ID" value={personal.staffId} />
-              {personal.referenceTitle && (
-                <SummaryValue
-                  label="Private reference title"
-                  value={personal.referenceTitle}
-                />
-              )}
+              <SummaryValue
+                label="My Reference Title"
+                value={personal.referenceTitle}
+              />
             </dl>
           </Card>
           <Card className="space-y-4">

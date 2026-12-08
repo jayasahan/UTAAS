@@ -174,6 +174,11 @@ export class TrackingHistoryService {
         status: r.status,
         currentStageKey: r.currentStageKey,
         totalAmount: Number(r.totalAmount),
+        referenceTitle:
+          typeof r.formData?.personal?.referenceTitle === 'string' &&
+          r.formData.personal.referenceTitle.trim()
+            ? r.formData.personal.referenceTitle.trim()
+            : null,
         metadata: r.formData?.metadata || {},
         createdAt: r.createdAt.toISOString(),
       })),

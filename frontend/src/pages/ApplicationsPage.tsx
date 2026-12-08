@@ -20,13 +20,20 @@ const amount = new Intl.NumberFormat('en-LK', {
 const date = new Intl.DateTimeFormat('en-LK', {
   dateStyle: 'medium',
 });
-function title(item: RequestListItem): string {
+function officialLabel(item: RequestListItem): string {
   const code = item.metadata.courseCode;
   const name = item.metadata.courseTitle;
   if (typeof code === 'string' && typeof name === 'string')
     return `${code} · ${name}`;
   if (typeof name === 'string') return name;
   return item.requestType;
+}
+
+function title(item: RequestListItem): string {
+  const personalTitle =
+    typeof item.referenceTitle === 'string' ? item.referenceTitle.trim() : '';
+  if (personalTitle) return personalTitle;
+  return officialLabel(item);
 }
 
 export function ApplicationsPage() {
@@ -99,21 +106,42 @@ export function ApplicationsPage() {
               {requests.data.data.map((item) => (
                 <tr key={item.id}>
                   <TableCell>
-                    <Link
-                      to={
-                        item.status === 'DRAFT'
-                          ? draftResumeHref(item)
-                          : `/requests/${encodeURIComponent(item.id)}`
-                      }
-                      className="font-semibold text-action underline"
-                    >
-                      {item.status === 'DRAFT' ? 'Resume draft' : title(item)}
-                    </Link>
-                    {item.status === 'DRAFT' && (
-                      <p className="mt-0.5 text-xs text-muted">
-                        {item.requestType}
-                      </p>
-                    )}
+                    {(() => {
+                      const personalTitle =
+                        typeof item.referenceTitle === 'string'
+                          ? item.referenceTitle.trim()
+                          : '';
+                      const isDraft = item.status === 'DRAFT';
+                      return (
+                        <>
+                          <Link
+                            to={
+                              isDraft
+                                ? draftResumeHref(item)
+                                : `/requests/${encodeURIComponent(item.id)}`
+                            }
+                            className="font-semibold text-action underline"
+                          >
+                            {isDraft
+                              ? personalTitle || 'Resume draft'
+                              : title(item)}
+                          </Link>
+                          {isDraft ? (
+                            <p className="mt-0.5 text-xs text-muted">
+                              {personalTitle
+                                ? `Resume draft · ${item.requestType}`
+                                : item.requestType}
+                            </p>
+                          ) : (
+                            personalTitle && (
+                              <p className="mt-0.5 text-xs text-muted">
+                                {officialLabel(item)}
+                              </p>
+                            )
+                          )}
+                        </>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell>{item.trackingNumber}</TableCell>
                   <TableCell>
@@ -157,6 +185,10 @@ export function ApplicationsPage() {
               </Button>
             </div>
           </nav>
+          <p className="text-xs text-muted">
+            Personal titles are visible only to you and are not part of the
+            official printed claim.
+          </p>
         </Card>
       )}
     </section>

@@ -24,6 +24,9 @@ export function countRecentRequestStatuses(
 }
 
 export function recentRequestTitle(item: RequestListItem): string {
+  const personalTitle =
+    typeof item.referenceTitle === 'string' ? item.referenceTitle.trim() : '';
+  if (personalTitle) return personalTitle;
   const courseCode =
     typeof item.metadata.courseCode === 'string'
       ? item.metadata.courseCode.trim()

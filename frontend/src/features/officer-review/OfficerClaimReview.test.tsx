@@ -410,6 +410,7 @@ describe('Officer Claim Review', () => {
       screen.getByRole('heading', { name: 'Application review' }),
     ).toBeVisible();
     expect(screen.getByText('Dr. Asha Example')).toBeVisible();
+    expect(screen.queryByText('Sample examination claim')).toBeNull();
     expect(screen.queryByRole('button', { name: /download/i })).toBeNull();
     expect(
       screen.queryByRole('navigation', { name: 'Application form progress' }),
