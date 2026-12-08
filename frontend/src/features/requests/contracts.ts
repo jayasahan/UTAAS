@@ -43,6 +43,7 @@ export interface RequestListItem {
   trackingNumber: string;
   requestType: string;
   requestTypeCode?: string | null;
+  referenceTitle?: string | null;
   status: RequestStatus;
   currentStageKey: string;
   totalAmount: number;
@@ -71,6 +72,9 @@ export function decodeRequestPage(value: unknown): RequestPage {
         requestType: text(item.requestType),
         ...(item.requestTypeCode != null
           ? { requestTypeCode: optionalText(item.requestTypeCode) }
+          : {}),
+        ...(item.referenceTitle !== undefined
+          ? { referenceTitle: nullableText(item.referenceTitle) }
           : {}),
         status: status(item.status),
         currentStageKey: text(item.currentStageKey),
@@ -274,4 +278,17 @@ export function displayMetadata(formData: Record<string, unknown>) {
       ? [{ label, value: metadata[key] as string }]
       : [],
   );
+}
+
+export function personalReferenceTitle(
+  formData: Record<string, unknown>,
+): string | null {
+  if (
+    !formData.personal ||
+    typeof formData.personal !== 'object' ||
+    Array.isArray(formData.personal)
+  )
+    return null;
+  const raw = (formData.personal as Record<string, unknown>).referenceTitle;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : null;
 }

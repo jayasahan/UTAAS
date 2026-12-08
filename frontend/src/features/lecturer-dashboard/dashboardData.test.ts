@@ -67,6 +67,22 @@ describe('lecturer dashboard data helpers', () => {
         }),
       ),
     ).toBe('Paper Setting & Marking Claim');
+    expect(
+      recentRequestTitle(
+        item('UNDER_REVIEW', {
+          requestType: 'General Reimbursement Claim',
+          referenceTitle: 'Galle to Jaffna Travel Expenses',
+        }),
+      ),
+    ).toBe('Galle to Jaffna Travel Expenses');
+    expect(
+      recentRequestTitle(
+        item('DRAFT', {
+          requestType: 'Examination Duty Reimbursement Claim',
+          referenceTitle: '  Semester 5 Exam Invigilation  ',
+        }),
+      ),
+    ).toBe('Semester 5 Exam Invigilation');
   });
 
   it('routes drafts to resume and submitted requests to existing details', () => {

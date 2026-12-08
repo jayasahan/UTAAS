@@ -9,6 +9,7 @@ import {
   decodeRequestHistory,
   decodeRequestTracking,
   displayMetadata,
+  personalReferenceTitle,
 } from '../features/requests/contracts';
 import {
   detailApiPathForKind,
@@ -181,6 +182,14 @@ export function RequestDetailPage() {
             >
               Application details
             </h1>
+            {personalReferenceTitle(detail.data.formData) && (
+              <p className="mt-2 font-semibold text-ink">
+                {personalReferenceTitle(detail.data.formData)}{' '}
+                <span className="text-xs font-normal text-muted">
+                  (My Reference Title — only visible to you)
+                </span>
+              </p>
+            )}
             <p className="mt-2 text-muted">
               {detail.data.trackingNumber} · Created{' '}
               {date.format(new Date(detail.data.createdAt))}

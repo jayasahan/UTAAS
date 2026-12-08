@@ -112,6 +112,10 @@ describe('ExaminationDutyClaimPage', () => {
         'Dr. Hansana H.A.J.',
       ),
     );
+    await user.type(
+      screen.getByLabelText(/^My Reference Title/),
+      'Semester 5 Hall A Invigilation',
+    );
 
     await user.click(
       screen.getByRole('button', { name: 'Next: Duty details' }),
@@ -178,6 +182,7 @@ describe('ExaminationDutyClaimPage', () => {
     );
     expect(submitCall).toBeDefined();
     const body = JSON.parse(String(submitCall?.[1]?.body)) as {
+      personal?: { referenceTitle?: string };
       duties: Array<{
         duty: string;
         startTime: string;
@@ -186,6 +191,9 @@ describe('ExaminationDutyClaimPage', () => {
         amount: number;
       }>;
     };
+    expect(body.personal?.referenceTitle).toBe(
+      'Semester 5 Hall A Invigilation',
+    );
     expect(body.duties).toEqual([
       expect.objectContaining({
         duty: 'EC5060 Invigilation',

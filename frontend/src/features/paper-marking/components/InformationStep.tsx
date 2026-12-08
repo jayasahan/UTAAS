@@ -117,11 +117,15 @@ export function PersonalStep({
       : []),
   ];
 
-  const designationError = errors.find((e) => e.field === 'designation')?.message;
+  const designationError = errors.find(
+    (e) => e.field === 'designation',
+  )?.message;
   const departmentError = errors.find((e) => e.field === 'department')?.message;
   const fullNameError = errors.find((e) => e.field === 'fullName')?.message;
   const staffIdError = errors.find((e) => e.field === 'staffId')?.message;
-  const refTitleError = errors.find((e) => e.field === 'referenceTitle')?.message;
+  const refTitleError = errors.find(
+    (e) => e.field === 'referenceTitle',
+  )?.message;
 
   return (
     <section aria-labelledby="personal-heading" className="space-y-6">
@@ -207,8 +211,10 @@ export function PersonalStep({
               );
               if (matched) {
                 if (!value.fullName) onChange('fullName', matched.fullName);
-                if (!value.designation) onChange('designation', matched.designation);
-                if (!value.department) onChange('department', matched.departmentCode);
+                if (!value.designation)
+                  onChange('designation', matched.designation);
+                if (!value.department)
+                  onChange('department', matched.departmentCode);
               }
             }}
           />
@@ -217,10 +223,11 @@ export function PersonalStep({
         <div className="lg:col-span-2">
           <Input
             id="referenceTitle"
-            label={personalLabels.referenceTitle}
+            label={`${personalLabels.referenceTitle} (optional — only visible to you)`}
+            placeholder="e.g., Semester 4 Paper Marking"
             value={value.referenceTitle}
             maxLength={200}
-            hint="Optional private label. Kept in this page only; not sent or saved."
+            hint="Private label for finding your request later. Not printed on the official claim."
             {...(refTitleError ? { error: refTitleError } : {})}
             onChange={(event) => onChange('referenceTitle', event.target.value)}
           />

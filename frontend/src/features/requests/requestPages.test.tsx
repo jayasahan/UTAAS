@@ -349,4 +349,56 @@ describe('authenticated request pages', () => {
     expect(screen.getByText('INV-42')).toBeInTheDocument();
     expect(screen.getByText('workshop-receipt.pdf')).toBeInTheDocument();
   });
+
+  it('displays personal reference titles for submitted and draft requests across all claim types', async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      ok({
+        data: [
+          {
+            id: requestId,
+            trackingNumber: 'UT-2026-GR3',
+            requestType: 'General Reimbursement Claim',
+            requestTypeCode: 'GENERAL_REIMBURSEMENT',
+            referenceTitle: 'Galle to Jaffna Travel Expenses',
+            status: 'UNDER_REVIEW',
+            currentStageKey: 'HEAD_OF_DEPARTMENT',
+            totalAmount: 4500,
+            metadata: {},
+            createdAt: '2026-11-15T10:00:00.000Z',
+          },
+          {
+            id: '8c6c0a31-9e2e-4e4d-9f60-28f363d92512',
+            trackingNumber: 'UT-2026-ED3',
+            requestType: 'Examination Duty Reimbursement Claim',
+            requestTypeCode: 'EXAMINATION_DUTY',
+            referenceTitle: 'Semester 5 Exam Invigilation',
+            status: 'DRAFT',
+            currentStageKey: 'DRAFT',
+            totalAmount: 1500,
+            metadata: {},
+            createdAt: '2026-11-16T10:00:00.000Z',
+          },
+        ],
+        meta: { total: 2, page: 1, limit: 10, totalPages: 1 },
+      }),
+    );
+    vi.stubGlobal('fetch', fetcher);
+
+    renderWithSession(<ApplicationsPage />, '/requests');
+
+    expect(
+      await screen.findByRole('link', {
+        name: 'Galle to Jaffna Travel Expenses',
+      }),
+    ).toHaveAttribute('href', `/requests/${requestId}`);
+    expect(
+      screen.getByRole('link', { name: 'Semester 5 Exam Invigilation' }),
+    ).toHaveAttribute(
+      'href',
+      '/requests/new/examination-duty?draftId=8c6c0a31-9e2e-4e4d-9f60-28f363d92512',
+    );
+    expect(
+      screen.getByText(/Resume draft · Examination Duty Reimbursement Claim/),
+    ).toBeInTheDocument();
+  });
 });

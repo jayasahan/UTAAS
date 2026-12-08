@@ -59,6 +59,7 @@ export function ReimbursementPersonalStep({
   staffMembers,
   onChange,
   nextStepsSummary,
+  referenceTitlePlaceholder = 'e.g., Semester 5 Claim',
 }: {
   idPrefix: string;
   personal: PersonalInfo;
@@ -69,6 +70,7 @@ export function ReimbursementPersonalStep({
   staffMembers: readonly StaffDirectoryOption[];
   onChange: (key: keyof PersonalInfo, value: string) => void;
   nextStepsSummary: string;
+  referenceTitlePlaceholder?: string;
 }) {
   const designationOptions = [
     ...designations.map((d) => ({ value: d, label: d })),
@@ -177,9 +179,10 @@ export function ReimbursementPersonalStep({
             <Input
               id={`${idPrefix}-reference-title`}
               label="My Reference Title (optional — only visible to you)"
+              placeholder={referenceTitlePlaceholder}
               maxLength={200}
               value={personal.referenceTitle}
-              hint="Optional personal label to help you recognize this claim."
+              hint="Private label for finding your request later. Not printed on the official claim."
               onChange={(event) =>
                 onChange('referenceTitle', event.target.value)
               }
