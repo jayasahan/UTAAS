@@ -400,8 +400,46 @@ export function decodeAcademicOptions(value: unknown): AcademicOptions {
 export interface AcademicChoices {
   status: 'loading' | 'ready' | 'error' | 'unavailable';
   data: AcademicOptions | null;
+  allCourses?: CourseModuleOption[];
+  coursesUnverified?: boolean;
   courses: CourseModuleOption[];
   courseMessage: string;
+}
+
+export function coursesForSemester(
+  allCourses: readonly CourseModuleOption[],
+  semester: string,
+  options: {
+    status: AcademicChoices['status'];
+    coursesUnverified?: boolean;
+    fallbackCourseMessage?: string;
+  },
+): { courses: CourseModuleOption[]; courseMessage: string } {
+  const semNum = semesterNumber(semester);
+  if (semNum === null) {
+    return {
+      courses: [],
+      courseMessage: 'Select a semester before choosing a course.',
+    };
+  }
+  if (options.coursesUnverified) {
+    return {
+      courses: [],
+      courseMessage:
+        options.fallbackCourseMessage ||
+        'Course choices could not be verified for your department and semester. Retry or contact your administrator.',
+    };
+  }
+  const filtered = allCourses.filter((course) => course.semester === semNum);
+  if (options.status === 'ready' && filtered.length === 0) {
+    return {
+      courses: [],
+      courseMessage:
+        options.fallbackCourseMessage ||
+        'No courses are available for your department and semester.',
+    };
+  }
+  return { courses: filtered, courseMessage: '' };
 }
 
 /** Saving partial drafts remains possible; advancing/submitting needs current choices. */
@@ -423,7 +461,6 @@ export function validateAcademicChoices(
     errors.push({ field, message, step: 1 });
   const fields = {
     academicYear: choices.data.academicYears,
-    semester: choices.data.semesters,
     degreeProgramme: choices.data.degreeProgrammes,
     examType: choices.data.examTypes,
     examinerRole: choices.data.examinerRoles,
@@ -434,16 +471,41 @@ export function validateAcademicChoices(
   ][])
     if (form.academic[field].trim() && !options.includes(form.academic[field]))
       add(field, 'Choose a value from the current academic choices.');
+  const availableCourses = choices.allCourses ?? choices.courses;
+  const unverified = choices.coursesUnverified ?? !choices.data.coursesVerified;
   for (const paper of form.papers) {
+    const rowSem = paper.semester.trim();
+    if (rowSem && !choices.data.semesters.includes(rowSem))
+      add(
+        `${paper.id}-semester`,
+        'Choose a semester from the current academic choices.',
+      );
     const rowCode = (
       paper.courseCode.trim() || extractCourseCode(paper.title)
     ).toUpperCase();
     if (rowCode) {
-      const course = choices.courses.find(
+      const semNum = semesterNumber(rowSem || form.academic.semester);
+      const { courses: semesterCourses, courseMessage } =
+        semNum !== null
+          ? coursesForSemester(
+              availableCourses,
+              rowSem || form.academic.semester,
+              {
+                status: choices.status,
+                coursesUnverified: unverified,
+                fallbackCourseMessage: choices.courseMessage,
+              },
+            )
+          : {
+              courses: choices.courses,
+              courseMessage:
+                choices.courseMessage ||
+                'Select a semester before choosing a course.',
+            };
+      const course = semesterCourses.find(
         (entry) => entry.code.toUpperCase() === rowCode,
       );
-      if (choices.courseMessage)
-        add(`${paper.id}-title`, choices.courseMessage);
+      if (courseMessage) add(`${paper.id}-title`, courseMessage);
       else if (!course)
         add(
           `${paper.id}-title`,

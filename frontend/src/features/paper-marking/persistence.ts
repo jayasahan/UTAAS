@@ -111,11 +111,13 @@ export function toDraftPayload(
   const papers = form.papers
     .filter((paper) => paper.title.trim())
     .map((paper) => {
+      const semester = paper.semester.trim();
       const courseCode =
         paper.courseCode.trim() || extractCourseCode(paper.title);
       const courseTitle = paper.courseTitle.trim();
       return {
         id: paper.id,
+        ...(semester ? { semester } : {}),
         ...(courseCode ? { courseCode } : {}),
         ...(courseTitle ? { courseTitle } : {}),
         title: paper.title.trim(),
@@ -227,6 +229,9 @@ export function toDraftPayload(
     throw new Error(
       'Complete the title of each started paper row, or remove that row, before saving.',
     );
+  const firstSemesterPaper = papers.find((paper) => paper.semester);
+  const derivedSemester =
+    firstSemesterPaper?.semester || form.academic.semester.trim();
   const firstCoursePaper = papers.find((paper) => paper.courseCode);
   const derivedCourseCode =
     firstCoursePaper?.courseCode || form.academic.courseCode.trim();
@@ -239,6 +244,7 @@ export function toDraftPayload(
     personal: { ...form.personal },
     metadata: {
       ...form.academic,
+      semester: derivedSemester,
       courseCode: derivedCourseCode,
       courseTitle: derivedCourseTitle,
     },
@@ -281,6 +287,7 @@ function decodePaper(
   index: number,
   fallbackCourseCode = '',
   fallbackCourseTitle = '',
+  fallbackSemester = '',
 ): PaperRow {
   const item = record(value);
   const unit = item.assessmentUnit === 'hours' ? 'hours' : 'candidates';
@@ -303,6 +310,7 @@ function decodePaper(
       questionsClaimed: String(questionsClaimed),
     };
   };
+  const semester = stringOrEmpty(item.semester) || fallbackSemester;
   const title = stringOrEmpty(item.title);
   const courseCode =
     stringOrEmpty(item.courseCode) ||
@@ -322,6 +330,7 @@ function decodePaper(
       : 'ESSAY';
   return {
     id: stringOrEmpty(item.id) || `paper-${index + 1}`,
+    semester,
     courseCode,
     courseTitle,
     title,
@@ -351,11 +360,18 @@ export function restoreFormData(
   const personal = value.personal == null ? {} : record(value.personal);
   const academicValue = value.metadata ?? value.academic ?? {};
   const academic = record(academicValue);
+  const metaSemester = stringOrEmpty(academic.semester);
   const metaCourseCode = stringOrEmpty(academic.courseCode);
   const metaCourseTitle = stringOrEmpty(academic.courseTitle);
   const rows = Array.isArray(value.papers)
     ? value.papers.map((entry, index) =>
-        decodePaper(entry, index, metaCourseCode, metaCourseTitle),
+        decodePaper(
+          entry,
+          index,
+          metaCourseCode,
+          metaCourseTitle,
+          metaSemester,
+        ),
       )
     : [];
   const documents = Array.isArray(value.supportingDocuments)
@@ -375,7 +391,7 @@ export function restoreFormData(
     },
     academic: {
       academicYear: stringOrEmpty(academic.academicYear),
-      semester: stringOrEmpty(academic.semester),
+      semester: metaSemester,
       degreeProgramme: stringOrEmpty(academic.degreeProgramme),
       courseCode: metaCourseCode,
       courseTitle: metaCourseTitle,
@@ -387,6 +403,7 @@ export function restoreFormData(
       : [
           {
             id: 'paper-1',
+            semester: metaSemester,
             courseCode: metaCourseCode,
             courseTitle: metaCourseTitle,
             title: '',

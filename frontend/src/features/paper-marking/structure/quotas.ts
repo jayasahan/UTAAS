@@ -21,6 +21,7 @@ export function settingAvailability(
 }
 // Structural input accepts shared rows added to the claim model in PR #64.
 type SettingQuotaRow = Pick<PaperRow, 'id' | 'settingCount'> & {
+  semester?: string;
   courseCode?: string;
   title?: string;
   settingShare?: {
@@ -46,15 +47,40 @@ export function rowCourseCode(
   return fallbackCourseCode.trim().toUpperCase();
 }
 
+export function rowSemester(
+  row: { semester?: string },
+  fallbackSemester = '',
+): string {
+  return row.semester?.trim() || fallbackSemester.trim();
+}
+
+export function rowStructureLookup(
+  structuresByKey: Readonly<Record<string, PaperStructureResponse | null>>,
+  row: { semester?: string; courseCode?: string; title?: string },
+  fallbackCourseCode = '',
+  fallbackSemester = '',
+): PaperStructureResponse | null {
+  const code = rowCourseCode(row, fallbackCourseCode);
+  if (!code) return null;
+  const sem = rowSemester(row, fallbackSemester);
+  const compositeKey = sem ? `${code}::${sem}` : code;
+  return structuresByKey[compositeKey] ?? structuresByKey[code] ?? null;
+}
+
 export function settingQuotaErrorsByCourse(
   papers: SettingQuotaRow[],
   structuresByCourse: Readonly<Record<string, PaperStructureResponse | null>>,
   examinerId?: string,
   fallbackCourseCode = '',
+  fallbackSemester = '',
 ): FieldError[] {
   return papers.flatMap((row) => {
-    const code = rowCourseCode(row, fallbackCourseCode);
-    const data = code ? (structuresByCourse[code] ?? null) : null;
+    const data = rowStructureLookup(
+      structuresByCourse,
+      row,
+      fallbackCourseCode,
+      fallbackSemester,
+    );
     return settingQuotaErrors([row], data, examinerId);
   });
 }

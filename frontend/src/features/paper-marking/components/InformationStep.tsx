@@ -250,7 +250,6 @@ export function AcademicFields({
   const options = choices.data;
   const fieldChoices = {
     academicYear: options?.academicYears ?? [],
-    semester: options?.semesters ?? [],
     degreeProgramme: options?.degreeProgrammes ?? [],
     examType: options?.examTypes ?? [],
     examinerRole: options?.examinerRoles ?? [],
@@ -259,6 +258,7 @@ export function AcademicFields({
   const missingChoices =
     options &&
     (Object.values(fieldChoices).some((entries) => entries.length === 0) ||
+      options.semesters.length === 0 ||
       options.paperDurations.length === 0);
   return (
     <fieldset
@@ -333,16 +333,17 @@ export function AcademicFields({
           );
         },
       )}
-      {choices.status === 'ready' &&
-        choices.courseMessage &&
-        value.semester && (
-          <div className="space-y-2 lg:col-span-2" role="status">
-            <p className="text-sm text-muted">{choices.courseMessage}</p>
-            <Button variant="secondary" onClick={choices.retry}>
-              Retry course choices
-            </Button>
-          </div>
-        )}
+      {choices.status === 'ready' && choices.coursesUnverified && (
+        <div className="space-y-2 lg:col-span-2" role="status">
+          <p className="text-sm text-muted">
+            {choices.courseMessage ||
+              'Course choices could not be verified for your department and semester. Retry or contact your administrator.'}
+          </p>
+          <Button variant="secondary" onClick={choices.retry}>
+            Retry course choices
+          </Button>
+        </div>
+      )}
     </fieldset>
   );
 }

@@ -145,11 +145,14 @@ async function choose(
 }
 
 describe('academic dropdowns in the claim form', () => {
-  it('uses backend options, scopes queries to the profile, allows multi-course rows and saves DTO-compatible values', async () => {
+  it('uses backend options, scopes queries to the profile, allows multi-semester/multi-course rows and saves DTO-compatible values', async () => {
     const user = userEvent.setup();
     const client = clientFor();
     mount(client);
     await openAcademicFields(user);
+    expect(
+      screen.queryByRole('combobox', { name: /^Semester \*/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('combobox', { name: /^Course code/ }),
     ).not.toBeInTheDocument();
@@ -158,10 +161,10 @@ describe('academic dropdowns in the claim form', () => {
     ).not.toBeInTheDocument();
     await choose(user, 'Academic year', '2024/2025');
     await choose(user, 'Degree programme', 'BSc');
-    await choose(user, 'Semester', 'Semester 5');
     await choose(user, 'Examination type', 'Final');
     await choose(user, 'Examiner role', 'First Examiner');
 
+    await choose(user, 'Semester — paper 1', 'Semester 5');
     const row1Course = screen.getByRole('combobox', {
       name: 'Select course for paper 1',
     });
@@ -178,14 +181,16 @@ describe('academic dropdowns in the claim form', () => {
     await user.clear(screen.getByLabelText(/^Papers set — paper 1/));
     await user.type(screen.getByLabelText(/^Papers set — paper 1/), '1');
 
-    // Add a second paper row with a different course in the same claim
+    // Add a second paper row from a different semester in the same claim
     await user.click(screen.getByRole('button', { name: '+ Add paper row' }));
+    await choose(user, 'Semester — paper 2', 'Semester 6');
     const row2Course = screen.getByRole('combobox', {
       name: 'Select course for paper 2',
     });
-    await user.selectOptions(row2Course, 'EC5060');
+    await waitFor(() => expect(row2Course).toBeEnabled());
+    await user.selectOptions(row2Course, 'EC6010');
     expect(screen.getByLabelText(/^Title of paper — paper 2/)).toHaveValue(
-      'EC5060 — Software Engineering',
+      'EC6010 — Operating Systems',
     );
     await user.selectOptions(
       screen.getByRole('combobox', { name: /^Duration \(hours\) — paper 2/ }),
@@ -198,7 +203,7 @@ describe('academic dropdowns in the claim form', () => {
       '/requests/paper-marking/options/form-dropdowns',
       expect.any(Function),
       expect.any(AbortSignal),
-      { semester: '5', departmentId: 'verified-department' },
+      { departmentId: 'verified-department' },
     );
     expect(
       within(row1Course).queryByRole('option', {
@@ -216,32 +221,34 @@ describe('academic dropdowns in the claim form', () => {
       },
       papers: [
         {
+          semester: 'Semester 5',
           courseCode: 'EC5070',
           courseTitle: 'Computer Networks',
           title: 'EC5070 — Computer Networks',
           durationHours: 3,
         },
         {
-          courseCode: 'EC5060',
-          courseTitle: 'Software Engineering',
-          title: 'EC5060 — Software Engineering',
+          semester: 'Semester 6',
+          courseCode: 'EC6010',
+          courseTitle: 'Operating Systems',
+          title: 'EC6010 — Operating Systems',
           durationHours: 3,
         },
       ],
     });
   });
 
-  it('clears course selections on rows when year, programme, or semester changes', async () => {
+  it('clears course selections on rows when year, programme, or row semester changes', async () => {
     const user = userEvent.setup();
     mount(clientFor());
     await openAcademicFields(user);
     await choose(user, 'Academic year', '2024/2025');
     await choose(user, 'Degree programme', 'BSc');
-    await choose(user, 'Semester', 'Semester 5');
+    await choose(user, 'Semester — paper 1', 'Semester 5');
     for (const [parent, next] of [
       ['Academic year', '2023/2024'],
       ['Degree programme', 'Postgraduate Engineering'],
-      ['Semester', 'Semester 6'],
+      ['Semester — paper 1', 'Semester 6'],
     ]) {
       const courseSelect = screen.getByRole('combobox', {
         name: 'Select course for paper 1',
@@ -351,10 +358,10 @@ describe('academic dropdowns in the claim form', () => {
       await user.click(
         await screen.findByRole('button', { name: 'Retry academic choices' }),
       );
-      await choose(user, 'Semester', 'Semester 5');
+      await choose(user, 'Semester — paper 1', 'Semester 5');
       await waitFor(() =>
         expect(
-          screen.getByRole('combobox', { name: /^Semester/ }),
+          screen.getByRole('combobox', { name: /^Semester — paper 1/ }),
         ).toBeEnabled(),
       );
       expect(
@@ -389,7 +396,7 @@ describe('academic dropdowns in the claim form', () => {
       }),
     );
     await openAcademicFields(user);
-    await choose(user, 'Semester', 'Semester 5');
+    await choose(user, 'Semester — paper 1', 'Semester 5');
     await screen.findByRole('button', { name: 'Retry course choices' });
     expect(
       screen.getByRole('combobox', { name: 'Select course for paper 1' }),
@@ -403,7 +410,7 @@ describe('academic dropdowns in the claim form', () => {
     const user = userEvent.setup();
     const view = mount(clientFor());
     await openAcademicFields(user);
-    await choose(user, 'Semester', 'Semester 5');
+    await choose(user, 'Semester — paper 1', 'Semester 5');
     const courseSelect = screen.getByRole('combobox', {
       name: 'Select course for paper 1',
     });
@@ -443,7 +450,7 @@ describe('academic dropdowns in the claim form', () => {
       '/requests/paper-marking/options/form-dropdowns',
       expect.any(Function),
       expect.any(AbortSignal),
-      { departmentId: 'next-department', semester: '5' },
+      { departmentId: 'next-department' },
     );
   });
 

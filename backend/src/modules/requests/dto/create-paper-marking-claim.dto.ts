@@ -18,9 +18,9 @@ export class CourseMetadataDto {
   academicYear: string;
 
   @ApiPropertyOptional({ example: 'Semester 1', description: 'Semester of the course' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  semester: string;
+  semester?: string;
 
   @ApiPropertyOptional({
     example: 'BScEng (Hons) in Computer Engineering',
@@ -118,6 +118,11 @@ export class PaperRowDto {
   @IsOptional()
   @IsString()
   id?: string;
+
+  @ApiPropertyOptional({ example: 'Semester 5', description: 'Semester for this paper row' })
+  @IsOptional()
+  @IsString()
+  semester?: string;
 
   @ApiPropertyOptional({ example: 'EC5060', description: 'Course module code for this paper row' })
   @IsOptional()

@@ -32,6 +32,7 @@ export interface ReviewAcademicInfo {
 }
 
 export interface ReviewPaperRow {
+  semester?: string | null;
   courseCode?: string | null;
   title: string | null;
   durationHours: number | null;
@@ -194,6 +195,7 @@ function decodePaper(value: unknown): ReviewPaperRow {
   )
     throw new Error('Invalid assessment unit');
   return {
+    semester: optionalText(row.semester),
     courseCode: optionalText(row.courseCode),
     title: optionalText(row.title),
     durationHours: optionalNumber(row.durationHours),

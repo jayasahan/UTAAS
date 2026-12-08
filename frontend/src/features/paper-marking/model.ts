@@ -19,6 +19,7 @@ export type PaperFormatType = 'ESSAY' | 'MCQ' | 'COMBINED';
 
 export interface PaperRow {
   id: string;
+  semester: string;
   courseCode: string;
   courseTitle: string;
   title: string;
@@ -85,7 +86,6 @@ export const personalLabels: Record<keyof PersonalInformation, string> = {
 };
 export const academicLabels = {
   academicYear: 'Academic year',
-  semester: 'Semester',
   degreeProgramme: 'Degree programme',
   examType: 'Examination type',
   examinerRole: 'Examiner role',
@@ -109,6 +109,7 @@ export function formatPaperCourseLabel(
 export function createPaper(id: string): PaperRow {
   return {
     id,
+    semester: '',
     courseCode: '',
     courseTitle: '',
     title: '',

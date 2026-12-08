@@ -90,38 +90,62 @@ export function usePaperStructure(client: ApiClient | null, academic: unknown) {
             data: null,
             message: 'Loading registered examination structure and quotas…',
           };
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const refresh = useCallback(
+    () => setRevision((value) => value + 1),
+    [setRevision],
+  );
   return { ...resource, refresh };
 }
 
-export interface PaperStructureEntry {
+export interface PaperStructureTarget {
   courseCode: string;
+  semester: string;
+}
+
+export function structureMapKey(courseCode: string, semester: string): string {
+  const code = courseCode.trim().toUpperCase();
+  const sem = semester.trim();
+  return sem ? `${code}::${sem}` : code;
+}
+
+export interface PaperStructureEntry {
+  key: string;
+  courseCode: string;
+  semester: string;
   resource: StructureResource;
 }
 
-/** Loads registered examination structures for every distinct course selected across paper rows. */
+/** Loads registered examination structures for every distinct (course, semester) selected across paper rows. */
 export function usePaperStructures(
   client: ApiClient | null,
   academic: { academicYear?: string; semester?: string; examType?: string },
-  courseCodes: readonly string[],
+  targets: readonly (string | PaperStructureTarget)[],
 ) {
   const academicYear = academic.academicYear?.trim() ?? '';
-  const semester = academic.semester?.trim() ?? '';
+  const defaultSemester = academic.semester?.trim() ?? '';
   const examType = academic.examType?.trim() ?? '';
-  const normalizedCodes = Array.from(
-    new Set(
-      courseCodes.map((code) => code.trim().toUpperCase()).filter(Boolean),
-    ),
-  );
+  const normalizedTargets: PaperStructureTarget[] = [];
+  const seenKeys = new Set<string>();
+  for (const item of targets) {
+    const courseCode = (typeof item === 'string' ? item : item.courseCode)
+      .trim()
+      .toUpperCase();
+    const semester = (
+      typeof item === 'string'
+        ? defaultSemester
+        : item.semester || defaultSemester
+    ).trim();
+    if (!courseCode || !semester) continue;
+    const key = structureMapKey(courseCode, semester);
+    if (seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    normalizedTargets.push({ courseCode, semester });
+  }
   const readyToQuery = Boolean(
-    client &&
-    academicYear &&
-    semester &&
-    examType &&
-    normalizedCodes.length > 0,
+    client && academicYear && examType && normalizedTargets.length > 0,
   );
   const batchKey = readyToQuery
-    ? JSON.stringify([academicYear, semester, examType, normalizedCodes])
+    ? JSON.stringify([academicYear, examType, normalizedTargets])
     : '';
   const latest = useRef(0);
   const [revision, setRevision] = useState(0);
@@ -129,65 +153,75 @@ export function usePaperStructures(
     client: ApiClient;
     batchKey: string;
     revision: number;
-    byCourseCode: Record<string, StructureResource>;
+    byKey: Record<string, StructureResource>;
   } | null>(null);
 
   useEffect(() => {
     if (!client || !batchKey) return;
-    const [year, sem, type, codes] = JSON.parse(batchKey) as [
+    const [year, type, items] = JSON.parse(batchKey) as [
       string,
       string,
-      string,
-      string[],
+      PaperStructureTarget[],
     ];
     const controller = new AbortController();
     const sequence = ++latest.current;
     let live = true;
 
     void Promise.all(
-      codes.map(async (courseCode): Promise<[string, StructureResource]> => {
-        const selected = {
+      items.map(
+        async ({
           courseCode,
-          academicYear: year,
-          semester: sem,
-          examType: type,
-        };
-        const expectedKey = selectionKey(selected);
-        try {
-          const data = await client.get(
-            path,
-            decodePaperStructure,
-            controller.signal,
-            { ...selected },
-          );
-          if (data.exists && selectionKey(data.paperStructure) !== expectedKey)
-            throw new ApiError('invalid-response');
-          return [courseCode, { status: 'ready', data, message: '' }];
-        } catch (error: unknown) {
-          if (controller.signal.aborted) {
+          semester,
+        }): Promise<[string, StructureResource]> => {
+          const mapKey = structureMapKey(courseCode, semester);
+          const selected = {
+            courseCode,
+            academicYear: year,
+            semester,
+            examType: type,
+          };
+          const expectedKey = selectionKey(selected);
+          try {
+            const data = await client.get(
+              path,
+              decodePaperStructure,
+              controller.signal,
+              { ...selected },
+            );
+            if (
+              data.exists &&
+              selectionKey(data.paperStructure) !== expectedKey
+            )
+              throw new ApiError('invalid-response');
+            return [mapKey, { status: 'ready', data, message: '' }];
+          } catch (error: unknown) {
+            if (controller.signal.aborted) {
+              return [
+                mapKey,
+                {
+                  status: 'loading',
+                  data: null,
+                  message:
+                    'Loading registered examination structure and quotas…',
+                },
+              ];
+            }
+            const failure =
+              error instanceof ApiError
+                ? error
+                : new ApiError('invalid-response');
             return [
-              courseCode,
+              mapKey,
               {
-                status: 'loading',
+                status: 'error',
                 data: null,
-                message: 'Loading registered examination structure and quotas…',
+                message:
+                  failure.validationMessages.join(' ') || failure.message,
               },
             ];
           }
-          const failure =
-            error instanceof ApiError
-              ? error
-              : new ApiError('invalid-response');
-          return [
-            courseCode,
-            {
-              status: 'error',
-              data: null,
-              message: failure.validationMessages.join(' ') || failure.message,
-            },
-          ];
-        }
-      }),
+        },
+      ),
     ).then((pairs) => {
       if (!live || controller.signal.aborted || sequence !== latest.current)
         return;
@@ -195,7 +229,7 @@ export function usePaperStructures(
         client,
         batchKey,
         revision,
-        byCourseCode: Object.fromEntries(pairs),
+        byKey: Object.fromEntries(pairs),
       });
     });
 
@@ -205,16 +239,17 @@ export function usePaperStructures(
     };
   }, [client, batchKey, revision]);
 
-  const byCourseCode: Record<string, StructureResource> = {};
+  const byKey: Record<string, StructureResource> = {};
   if (readyToQuery) {
     const matched =
       result?.client === client &&
       result.batchKey === batchKey &&
       result.revision === revision;
-    for (const code of normalizedCodes) {
-      byCourseCode[code] =
-        matched && result.byCourseCode[code]
-          ? result.byCourseCode[code]!
+    for (const target of normalizedTargets) {
+      const key = structureMapKey(target.courseCode, target.semester);
+      byKey[key] =
+        matched && result.byKey[key]
+          ? result.byKey[key]!
           : {
               status: 'loading',
               data: null,
@@ -224,10 +259,15 @@ export function usePaperStructures(
   }
 
   const entries: PaperStructureEntry[] = readyToQuery
-    ? normalizedCodes.map((courseCode) => ({
-        courseCode,
-        resource: byCourseCode[courseCode]!,
-      }))
+    ? normalizedTargets.map((target) => {
+        const key = structureMapKey(target.courseCode, target.semester);
+        return {
+          key,
+          courseCode: target.courseCode,
+          semester: target.semester,
+          resource: byKey[key]!,
+        };
+      })
     : [];
 
   const idleResource: StructureResource = {
@@ -235,9 +275,12 @@ export function usePaperStructures(
     data: null,
     message: !client
       ? 'Sign in to load the registered examination structure.'
-      : 'Select a course in the paper table, along with academic year, semester and examination type, to load the registered structure.',
+      : 'Select a semester and course in the paper table, along with academic year and examination type, to load the registered structure.',
   };
 
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
-  return { entries, byCourseCode, idleResource, refresh };
+  const refresh = useCallback(
+    () => setRevision((value) => value + 1),
+    [setRevision],
+  );
+  return { entries, byKey, idleResource, refresh };
 }

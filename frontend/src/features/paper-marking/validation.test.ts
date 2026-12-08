@@ -71,10 +71,10 @@ describe('claim validation and estimates', () => {
     expect(errors.map((error) => error.field)).toEqual(
       expect.arrayContaining([
         'academicYear',
-        'semester',
         'degreeProgramme',
         'examType',
         'examinerRole',
+        'paper-1-semester',
         'paper-1-title',
       ]),
     );

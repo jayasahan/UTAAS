@@ -177,6 +177,25 @@ export function useClaimForm() {
       declaration: false,
       papers: old.papers.map((row) => {
         if (row.id !== id) return row;
+        if (key === 'semester') {
+          if (row.semester === value) return row;
+          const autoLabel = formatPaperCourseLabel(
+            row.courseCode,
+            row.courseTitle,
+          );
+          const clearTitle =
+            Boolean(row.courseCode) &&
+            (row.title === autoLabel ||
+              row.title === row.courseCode ||
+              row.title === row.courseTitle);
+          return {
+            ...row,
+            semester: value,
+            courseCode: '',
+            courseTitle: '',
+            ...(clearTitle ? { title: '' } : {}),
+          };
+        }
         if (key === 'title') {
           const extracted = extractCourseCode(value);
           return {

@@ -27,12 +27,17 @@ import type {
   QuantityPresets,
 } from '../academicOptions';
 import {
+  coursesForSemester,
   DEFAULT_PAPER_TYPES,
   DEFAULT_QUANTITY_PRESETS,
 } from '../academicOptions';
 import { formatPaperCourseLabel } from '../model';
 import type { PaperStructureResponse } from '../structure/contracts';
-import { rowCourseCode, settingAvailability } from '../structure/quotas';
+import {
+  rowCourseCode,
+  rowStructureLookup,
+  settingAvailability,
+} from '../structure/quotas';
 
 export function QuantitySelector({
   id,
@@ -113,9 +118,13 @@ export function PaymentTable({
   onSelectCourse,
   onAdd,
   onRemove,
+  semesters = [],
+  semestersReady = false,
+  allCourses,
   courses = [],
   courseMessage = '',
   coursesLoading = false,
+  coursesUnverified = false,
   durations,
   durationsReady,
   settingUnavailable = false,
@@ -123,6 +132,7 @@ export function PaymentTable({
   structureByCourse,
   examinerId,
   fallbackCourseCode = '',
+  fallbackSemester = '',
   onShareChange = () => {},
   quantityPresets,
   paperTypes,
@@ -140,9 +150,13 @@ export function PaymentTable({
   ) => void;
   onAdd: () => void;
   onRemove: (id: string) => void;
+  semesters?: readonly string[];
+  semestersReady?: boolean;
+  allCourses?: readonly CourseModuleOption[];
   courses?: readonly CourseModuleOption[];
   courseMessage?: string;
   coursesLoading?: boolean;
+  coursesUnverified?: boolean;
   durations: readonly PaperDurationOption[];
   durationsReady: boolean;
   settingUnavailable?: boolean;
@@ -150,6 +164,7 @@ export function PaymentTable({
   structureByCourse?: Readonly<Record<string, PaperStructureResponse | null>>;
   examinerId?: string | undefined;
   fallbackCourseCode?: string;
+  fallbackSemester?: string;
   onShareChange?: (
     id: string,
     key: 'settingShare' | 'markingShare',
@@ -169,8 +184,12 @@ export function PaymentTable({
         rowRegisteredPaperType: registeredPaperType,
       };
     }
-    const code = rowCourseCode(row, fallbackCourseCode);
-    const structure = code ? (structureByCourse[code] ?? null) : null;
+    const structure = rowStructureLookup(
+      structureByCourse,
+      row,
+      fallbackCourseCode,
+      fallbackSemester,
+    );
     const rowStructureExists = Boolean(structure?.exists);
     const rowRegisteredPaperType = structure?.exists
       ? (structure.paperStructure.paperType as 'ESSAY' | 'MCQ' | 'COMBINED')
@@ -255,23 +274,73 @@ export function PaymentTable({
   }
   const presets = quantityPresets ?? DEFAULT_QUANTITY_PRESETS;
 
+  function paperSemesterField(row: PaperRow, index: number) {
+    const id = `${row.id}-semester`;
+    const error = errors.find((item) => item.field === id)?.message;
+    const entries = semesters.map((entry) => ({ value: entry, label: entry }));
+    const preservedUnavailableSemester =
+      !coursesLoading &&
+      Boolean(row.semester) &&
+      semestersReady &&
+      !semesters.includes(row.semester);
+    return (
+      <OptionSelect
+        id={id}
+        label={`Semester — paper ${index + 1}`}
+        value={row.semester}
+        options={entries}
+        placeholder={
+          coursesLoading
+            ? 'Loading choices…'
+            : !semestersReady
+              ? 'Load academic choices'
+              : entries.length === 0
+                ? 'No choices available'
+                : 'Select semester'
+        }
+        disabled={!semestersReady || entries.length === 0}
+        required
+        className="min-w-44"
+        {...(error ? { error } : {})}
+        {...(preservedUnavailableSemester
+          ? {
+              hint: 'Your current value is preserved. Choose an available value before continuing.',
+            }
+          : {})}
+        onChange={(event) => onChange(row.id, 'semester', event.target.value)}
+      />
+    );
+  }
+
   function paperTitleField(row: PaperRow, index: number) {
     const id = `${row.id}-title`;
     const error = errors.find((item) => item.field === id);
+    const { courses: rowCourses, courseMessage: rowCourseMessage } =
+      allCourses !== undefined
+        ? coursesForSemester(allCourses, row.semester, {
+            status: coursesLoading
+              ? 'loading'
+              : semestersReady
+                ? 'ready'
+                : 'unavailable',
+            coursesUnverified,
+            fallbackCourseMessage: courseMessage,
+          })
+        : { courses, courseMessage };
     const matchedCode = rowCourseCode(row);
     const matchedCourse = matchedCode
-      ? courses.find(
+      ? rowCourses.find(
           (course) => course.code.toUpperCase() === matchedCode.toUpperCase(),
         )
       : undefined;
     const preservedUnavailableCourse =
       !coursesLoading &&
       Boolean(matchedCode) &&
-      !courseMessage &&
-      courses.length > 0 &&
+      !rowCourseMessage &&
+      rowCourses.length > 0 &&
       !matchedCourse;
-    const hint = courseMessage
-      ? courseMessage
+    const hint = rowCourseMessage
+      ? rowCourseMessage
       : preservedUnavailableCourse
         ? 'Your current course is preserved. Choose an available course before continuing.'
         : undefined;
@@ -293,7 +362,7 @@ export function PaymentTable({
             placeholder={
               coursesLoading
                 ? 'Loading course choices…'
-                : courses.length > 0
+                : rowCourses.length > 0
                   ? 'Select course or enter paper title'
                   : 'Enter paper title'
             }
@@ -305,12 +374,14 @@ export function PaymentTable({
             id={`${id}-course-dropdown`}
             aria-label={`Select course for paper ${index + 1}`}
             tabIndex={-1}
-            disabled={coursesLoading || courses.length === 0}
+            disabled={coursesLoading || rowCourses.length === 0}
             value={matchedCourse?.code ?? ''}
             className="absolute right-1 w-6 h-7 text-xs bg-transparent border-none text-slate-500 hover:text-slate-800 cursor-pointer focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
             onChange={(event) => {
               const code = event.target.value;
-              const selected = courses.find((course) => course.code === code);
+              const selected = rowCourses.find(
+                (course) => course.code === code,
+              );
               if (!selected) return;
               if (onSelectCourse) {
                 onSelectCourse(row.id, selected.code, selected.title);
@@ -326,7 +397,7 @@ export function PaymentTable({
             <option value="" disabled hidden>
               ▼
             </option>
-            {courses.map((course) => (
+            {rowCourses.map((course) => (
               <option key={course.code} value={course.code}>
                 {formatPaperCourseLabel(course.code, course.title)}
               </option>
@@ -395,6 +466,7 @@ export function PaymentTable({
         >
           <thead>
             <tr>
+              <TableHead rowSpan={2}>Semester</TableHead>
               <TableHead rowSpan={2}>Title of paper</TableHead>
               <TableHead scope="colgroup" colSpan={6}>
                 Setting / Moderating / Translating
@@ -439,6 +511,7 @@ export function PaymentTable({
               } = rowStructureContext(row);
               return (
                 <tr key={row.id} className="even:bg-slate-50">
+                  <TableCell>{paperSemesterField(row, index)}</TableCell>
                   <TableCell>{paperTitleField(row, index)}</TableCell>
                   <TableCell>
                     <div className="min-w-48 space-y-2">

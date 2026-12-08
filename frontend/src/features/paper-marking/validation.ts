@@ -64,6 +64,11 @@ export function validateStep(
     }
     if (form.papers.length === 0) add('paper-table', 'Add at least one paper.');
     form.papers.forEach((paper, index) => {
+      if (!paper.semester.trim())
+        add(
+          `${paper.id}-semester`,
+          `Paper ${index + 1}: semester is required.`,
+        );
       if (!paper.title.trim())
         add(`${paper.id}-title`, `Paper ${index + 1}: title is required.`);
       if (

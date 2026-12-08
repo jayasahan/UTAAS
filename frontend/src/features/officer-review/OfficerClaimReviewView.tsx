@@ -390,6 +390,7 @@ export function OfficerClaimReviewView({
                     >
                       <thead>
                         <tr>
+                          <TableHead>Semester</TableHead>
                           <TableHead>Paper</TableHead>
                           <TableHead>Duration (hours)</TableHead>
                           <TableHead>Setting</TableHead>
@@ -404,6 +405,11 @@ export function OfficerClaimReviewView({
                       <tbody>
                         {review.papers.map((paper, index) => (
                           <tr key={`${review.id}-paper-${index + 1}`}>
+                            <TableCell>
+                              {paper.semester ??
+                                review.academic.semester ??
+                                '—'}
+                            </TableCell>
                             <TableCell className="font-semibold text-brand">
                               {paper.courseCode &&
                               paper.title &&

@@ -4,12 +4,12 @@ import { decodeAcademicOptions, semesterNumber } from './academicOptions';
 
 export function useAcademicOptions(
   profile: StaffProfile | null,
-  semester: string,
+  semester = '',
 ) {
   const enabled =
     profile?.role === 'LECTURER' &&
     Boolean(profile.departmentId || profile.departmentCode);
-  const selectedSemester = semesterNumber(semester);
+  const selectedSemester = semester ? semesterNumber(semester) : null;
   const query: Record<string, string> = {};
   // Local personal-information edits never determine authorization or query scope.
   if (profile?.departmentId) query.departmentId = profile.departmentId;
@@ -28,25 +28,29 @@ export function useAcademicOptions(
     data.userDepartmentCode.toUpperCase() !==
       profile.departmentCode.toUpperCase(),
   );
+  const coursesUnverified = Boolean(
+    departmentMismatch || (data && !data.coursesVerified),
+  );
+  const allCourses =
+    data?.coursesVerified && !departmentMismatch ? data.courseModules : [];
   const courses =
-    data?.coursesVerified && !departmentMismatch && selectedSemester !== null
-      ? data.courseModules.filter(
-          (course) => course.semester === selectedSemester,
-        )
-      : [];
-  const courseMessage =
-    selectedSemester === null
-      ? 'Select a semester before choosing a course.'
-      : departmentMismatch || (data && !data.coursesVerified)
-        ? 'Course choices could not be verified for your department and semester. Retry or contact your administrator.'
-        : resource.status === 'ready' && courses.length === 0
-          ? 'No courses are available for your department and semester.'
-          : '';
+    selectedSemester !== null
+      ? allCourses.filter((course) => course.semester === selectedSemester)
+      : allCourses;
+  const courseMessage = coursesUnverified
+    ? 'Course choices could not be verified for your department and semester. Retry or contact your administrator.'
+    : selectedSemester !== null &&
+        resource.status === 'ready' &&
+        courses.length === 0
+      ? 'No courses are available for your department and semester.'
+      : '';
   return {
     ...resource,
     message: !enabled
       ? 'A verified lecturer department is required to load academic choices.'
       : resource.message,
+    allCourses,
+    coursesUnverified,
     courses,
     courseMessage,
   };

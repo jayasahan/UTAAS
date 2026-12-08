@@ -42,7 +42,11 @@ import {
 } from '../corrections/correctionPersistence';
 import { usePaperStructures } from './structure/usePaperStructure';
 import { PaperStructurePanel } from './structure/PaperStructurePanel';
-import { rowCourseCode, settingQuotaErrorsByCourse } from './structure/quotas';
+import {
+  rowCourseCode,
+  rowSemester,
+  settingQuotaErrorsByCourse,
+} from './structure/quotas';
 
 function apiFailureMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError)
@@ -133,10 +137,7 @@ export function PaperMarkingClaimPage() {
   const loadedDraft = useRef('');
   const { applyProfile, restore } = claim;
   const loadedProfile = integration.profile.data;
-  const academicChoices = useAcademicOptions(
-    loadedProfile,
-    claim.form.academic.semester,
-  );
+  const academicChoices = useAcademicOptions(loadedProfile);
   const { clearPaperCourses } = claim;
   const departmentScope = loadedProfile
     ? JSON.stringify([
@@ -158,29 +159,35 @@ export function PaperMarkingClaimPage() {
   const hasSession = Boolean(integration.session.client);
   const lecturerSession =
     hasSession && integration.profile.data?.role === 'LECTURER';
-  const paperCourseCodes = claim.form.papers
-    .map((row) => rowCourseCode(row, claim.form.academic.courseCode))
-    .filter(Boolean);
+  const paperStructureTargets = claim.form.papers
+    .map((row) => ({
+      courseCode: rowCourseCode(row, claim.form.academic.courseCode),
+      semester: rowSemester(row, claim.form.academic.semester),
+    }))
+    .filter((target) => Boolean(target.courseCode && target.semester));
   const paperStructures = usePaperStructures(
     lecturerSession ? integration.session.client : null,
     claim.form.academic,
-    paperCourseCodes.length > 0
-      ? paperCourseCodes
-      : claim.form.academic.courseCode
-        ? [claim.form.academic.courseCode]
+    paperStructureTargets.length > 0
+      ? paperStructureTargets
+      : claim.form.academic.courseCode && claim.form.academic.semester
+        ? [
+            {
+              courseCode: claim.form.academic.courseCode,
+              semester: claim.form.academic.semester,
+            },
+          ]
         : [],
   );
   const structureDataByCourse = Object.fromEntries(
-    paperStructures.entries.map(({ courseCode, resource }) => [
-      courseCode,
-      resource.data,
-    ]),
+    paperStructures.entries.map(({ key, resource }) => [key, resource.data]),
   );
   const quotaErrors = settingQuotaErrorsByCourse(
     claim.form.papers,
     structureDataByCourse,
     loadedProfile?.id,
     claim.form.academic.courseCode,
+    claim.form.academic.semester,
   );
   const verifiedRates = verifiedRatesFromCircular(integration.circular.data);
   const correctionContext = correction.status === 'ready' ? correction : null;
@@ -948,9 +955,9 @@ export function PaperMarkingClaimPage() {
               />
               {paperStructures.entries.length > 0 ? (
                 <div className="space-y-4">
-                  {paperStructures.entries.map(({ courseCode, resource }) => (
+                  {paperStructures.entries.map(({ key, resource }) => (
                     <PaperStructurePanel
-                      key={courseCode}
+                      key={key}
                       resource={resource}
                       onRefresh={paperStructures.refresh}
                       examinerId={loadedProfile?.id}
@@ -966,14 +973,19 @@ export function PaperMarkingClaimPage() {
               )}
               <PaymentTable
                 papers={claim.form.papers}
+                semesters={academicChoices.data?.semesters ?? []}
+                semestersReady={academicChoices.status === 'ready'}
+                allCourses={academicChoices.allCourses}
                 courses={academicChoices.courses}
                 courseMessage={academicChoices.courseMessage}
                 coursesLoading={academicChoices.status === 'loading'}
+                coursesUnverified={academicChoices.coursesUnverified}
                 durations={academicChoices.data?.paperDurations ?? []}
                 durationsReady={academicChoices.status === 'ready'}
                 structureByCourse={structureDataByCourse}
                 examinerId={loadedProfile?.id}
                 fallbackCourseCode={claim.form.academic.courseCode}
+                fallbackSemester={claim.form.academic.semester}
                 onSelectCourse={claim.selectPaperCourse}
                 onShareChange={claim.updatePaperShare}
                 quantityPresets={academicChoices.data?.quantityPresets}
@@ -1024,9 +1036,9 @@ export function PaperMarkingClaimPage() {
             <>
               {paperStructures.entries.length > 0 ? (
                 <div className="space-y-4">
-                  {paperStructures.entries.map(({ courseCode, resource }) => (
+                  {paperStructures.entries.map(({ key, resource }) => (
                     <PaperStructurePanel
-                      key={courseCode}
+                      key={key}
                       resource={resource}
                       onRefresh={paperStructures.refresh}
                       examinerId={loadedProfile?.id}

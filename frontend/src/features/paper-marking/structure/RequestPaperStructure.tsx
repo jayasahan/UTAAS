@@ -6,15 +6,41 @@ import { useRequestResource } from '../../requests/useRequestResource';
 import { extractCourseCode } from '../model';
 import { PaperStructureWorkflow } from './PaperStructureWorkflow';
 
-function extractClaimCourseCodes(formData: Record<string, unknown>): string[] {
-  const codes: string[] = [];
+interface ClaimStructureTarget {
+  key: string;
+  courseCode: string;
+  semester: string;
+}
+
+function extractClaimStructureTargets(
+  formData: Record<string, unknown>,
+): ClaimStructureTarget[] {
+  const meta =
+    formData.metadata &&
+    typeof formData.metadata === 'object' &&
+    !Array.isArray(formData.metadata)
+      ? (formData.metadata as Record<string, unknown>)
+      : formData.academic &&
+          typeof formData.academic === 'object' &&
+          !Array.isArray(formData.academic)
+        ? (formData.academic as Record<string, unknown>)
+        : null;
+  const defaultSemester =
+    meta && typeof meta.semester === 'string' ? meta.semester.trim() : '';
+  const targets: ClaimStructureTarget[] = [];
   const seen = new Set<string>();
-  const add = (value: unknown) => {
-    if (typeof value !== 'string') return;
-    const normalized = value.trim().toUpperCase();
-    if (!normalized || seen.has(normalized)) return;
-    seen.add(normalized);
-    codes.push(normalized);
+  const add = (courseCode: unknown, semester: unknown) => {
+    if (typeof courseCode !== 'string') return;
+    const normalized = courseCode.trim().toUpperCase();
+    const sem =
+      typeof semester === 'string' && semester.trim()
+        ? semester.trim()
+        : defaultSemester;
+    if (!normalized) return;
+    const key = sem ? `${normalized}::${sem}` : normalized;
+    if (seen.has(key)) return;
+    seen.add(key);
+    targets.push({ key, courseCode: normalized, semester: sem });
   };
   if (Array.isArray(formData.papers)) {
     for (const entry of formData.papers) {
@@ -26,21 +52,11 @@ function extractClaimCourseCodes(formData: Record<string, unknown>): string[] {
         !direct && typeof row.title === 'string'
           ? extractCourseCode(row.title)
           : '';
-      add(direct || extracted);
+      add(direct || extracted, row.semester);
     }
   }
-  const meta =
-    formData.metadata &&
-    typeof formData.metadata === 'object' &&
-    !Array.isArray(formData.metadata)
-      ? (formData.metadata as Record<string, unknown>)
-      : formData.academic &&
-          typeof formData.academic === 'object' &&
-          !Array.isArray(formData.academic)
-        ? (formData.academic as Record<string, unknown>)
-        : null;
-  if (codes.length === 0 && meta) add(meta.courseCode);
-  return codes;
+  if (targets.length === 0 && meta) add(meta.courseCode, meta.semester);
+  return targets;
 }
 
 /** Mounted after an authorized claim detail loads, including after submit/resubmit navigation. */
@@ -64,8 +80,18 @@ export function RequestPaperStructure({
     viewerProfile ? null : session.client ? '/auth/me' : null,
     decodeProfile,
   );
-  const courseCodes = extractClaimCourseCodes(formData);
-  if (courseCodes.length <= 1) {
+  const targets = extractClaimStructureTargets(formData);
+  const baseMetadata =
+    formData.metadata &&
+    typeof formData.metadata === 'object' &&
+    !Array.isArray(formData.metadata)
+      ? (formData.metadata as Record<string, unknown>)
+      : formData.academic &&
+          typeof formData.academic === 'object' &&
+          !Array.isArray(formData.academic)
+        ? (formData.academic as Record<string, unknown>)
+        : {};
+  if (targets.length === 0) {
     return (
       <PaperStructureWorkflow
         formData={formData}
@@ -77,24 +103,38 @@ export function RequestPaperStructure({
       />
     );
   }
-  const baseMetadata =
-    formData.metadata &&
-    typeof formData.metadata === 'object' &&
-    !Array.isArray(formData.metadata)
-      ? (formData.metadata as Record<string, unknown>)
-      : formData.academic &&
-          typeof formData.academic === 'object' &&
-          !Array.isArray(formData.academic)
-        ? (formData.academic as Record<string, unknown>)
-        : {};
+  if (targets.length === 1) {
+    const only = targets[0]!;
+    return (
+      <PaperStructureWorkflow
+        formData={{
+          ...formData,
+          metadata: {
+            ...baseMetadata,
+            courseCode: only.courseCode,
+            ...(only.semester ? { semester: only.semester } : {}),
+          },
+        }}
+        status={status}
+        currentStageKey={currentStageKey}
+        applicantDepartmentCode={applicantDepartmentCode}
+        viewerProfile={viewerProfile ?? profile.data}
+        onUpdated={onUpdated}
+      />
+    );
+  }
   return (
     <div className="space-y-6">
-      {courseCodes.map((courseCode) => (
+      {targets.map((target) => (
         <PaperStructureWorkflow
-          key={courseCode}
+          key={target.key}
           formData={{
             ...formData,
-            metadata: { ...baseMetadata, courseCode },
+            metadata: {
+              ...baseMetadata,
+              courseCode: target.courseCode,
+              ...(target.semester ? { semester: target.semester } : {}),
+            },
           }}
           status={status}
           currentStageKey={currentStageKey}
