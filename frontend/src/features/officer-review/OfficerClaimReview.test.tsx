@@ -449,6 +449,14 @@ describe('Officer Claim Review', () => {
             requestType: 'General Reimbursement Claim',
             claimKind: 'general-reimbursement',
             totalAmount: 4500.5,
+            voucherDetails: {
+              financialYear: '2026',
+              programme: '02 — Academic & Teaching',
+              expenditureItem: '1201 — Laboratory Consumables',
+              project: 'Faculty of Engineering',
+              description: 'Consumables purchased for undergraduate lab',
+              payableTo: 'Dr. Asha Example',
+            },
             papers: [],
             feeLines: [],
             expenses: [
@@ -469,6 +477,12 @@ describe('Officer Claim Review', () => {
 
     expect(
       screen.getByRole('heading', { name: 'Expense Particulars' }),
+    ).toBeVisible();
+    expect(screen.getByText('Voucher & claim details')).toBeVisible();
+    expect(screen.getByText('02 — Academic & Teaching')).toBeVisible();
+    expect(screen.getByText('1201 — Laboratory Consumables')).toBeVisible();
+    expect(
+      screen.getByText('Consumables purchased for undergraduate lab'),
     ).toBeVisible();
     expect(screen.getByText('Lab consumables for project')).toBeVisible();
     expect(screen.getByText('INV-2026-019')).toBeVisible();

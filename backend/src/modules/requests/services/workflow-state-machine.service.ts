@@ -539,7 +539,14 @@ export class WorkflowStateMachineService {
     request: Request,
     updatedFormData: Record<string, any>,
   ) {
-    const allowedFields = ['personal', 'expenses', 'supportingDocuments', 'declaration', 'comments'];
+    const allowedFields = [
+      'personal',
+      'voucherDetails',
+      'expenses',
+      'supportingDocuments',
+      'declaration',
+      'comments',
+    ];
     const sanitizedUpdates: Record<string, any> = {};
     for (const key of Object.keys(updatedFormData || {})) {
       if (allowedFields.includes(key)) {
@@ -548,6 +555,10 @@ export class WorkflowStateMachineService {
     }
 
     const updatedPersonal = sanitizedUpdates.personal || request.formData?.personal || {};
+    const updatedVoucherDetails =
+      sanitizedUpdates.voucherDetails !== undefined
+        ? sanitizedUpdates.voucherDetails
+        : request.formData?.voucherDetails || {};
     const updatedExpenses =
       sanitizedUpdates.expenses !== undefined
         ? sanitizedUpdates.expenses
@@ -584,6 +595,7 @@ export class WorkflowStateMachineService {
       ...request.formData,
       ...sanitizedUpdates,
       personal: updatedPersonal,
+      voucherDetails: updatedVoucherDetails,
       expenses: updatedExpenses,
       supportingDocuments: preservedDocuments,
       calculation,

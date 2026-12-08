@@ -45,6 +45,14 @@ const academicFields = [
   ['Examination type', 'examType'],
   ['Examiner role', 'examinerRole'],
 ] as const;
+const voucherDetailFields = [
+  ['Financial year', 'financialYear'],
+  ['Programme', 'programme'],
+  ['Expenditure item', 'expenditureItem'],
+  ['Project', 'project'],
+  ['Description', 'description'],
+  ['Payable to', 'payableTo'],
+] as const;
 
 function SectionHeading({
   number: sectionNumber,
@@ -220,6 +228,17 @@ export function OfficerClaimReviewView({
                       description="Claimed expense rows submitted for reimbursement; the total below is confirmed by the server."
                     />
                   </div>
+                  {Object.values(review.voucherDetails).some(Boolean) && (
+                    <div className="space-y-3 border-b border-border pb-5">
+                      <h3 className="font-semibold text-brand">
+                        Voucher &amp; claim details
+                      </h3>
+                      <FieldList
+                        values={review.voucherDetails}
+                        fields={voucherDetailFields}
+                      />
+                    </div>
+                  )}
                   {review.expenses.length === 0 ? (
                     <EmptyState title="No expense rows were returned">
                       <p>

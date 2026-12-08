@@ -42,6 +42,15 @@ export interface ReviewPaperRow {
   assessmentQuantity: number | null;
 }
 
+export interface ReviewVoucherDetails {
+  financialYear: string | null;
+  programme: string | null;
+  expenditureItem: string | null;
+  project: string | null;
+  description: string | null;
+  payableTo: string | null;
+}
+
 export interface ReviewExpenseRow {
   date: string | null;
   description: string | null;
@@ -91,6 +100,7 @@ export interface OfficerClaimReview {
   totalAmount: number;
   personal: ReviewPersonalInfo;
   academic: ReviewAcademicInfo;
+  voucherDetails: ReviewVoucherDetails;
   papers: ReviewPaperRow[];
   expenses: ReviewExpenseRow[];
   duties: ReviewDutyRow[];
@@ -119,6 +129,14 @@ const academicKeys = [
   'courseTitle',
   'examType',
   'examinerRole',
+] as const;
+const voucherDetailKeys = [
+  'financialYear',
+  'programme',
+  'expenditureItem',
+  'project',
+  'description',
+  'payableTo',
 ] as const;
 
 function optionalText(value: unknown): string | null {
@@ -273,6 +291,7 @@ export function decodeOfficerClaimReview(
   const formData = record(detail.formData);
   const personal = optionalRecord(formData.personal);
   const academic = optionalRecord(formData.metadata ?? formData.academic);
+  const voucherDetails = optionalRecord(formData.voucherDetails);
   const paperValues = formData.papers == null ? [] : formData.papers;
   if (!Array.isArray(paperValues)) throw new Error('Invalid paper rows');
   const expenseValues = formData.expenses == null ? [] : formData.expenses;
@@ -299,6 +318,7 @@ export function decodeOfficerClaimReview(
     totalAmount: detail.totalAmount,
     personal: mapStrings(personal, personalKeys),
     academic: mapStrings(academic, academicKeys),
+    voucherDetails: mapStrings(voucherDetails, voucherDetailKeys),
     papers: paperValues.map(decodePaper),
     expenses: expenseValues.map(decodeExpense),
     duties: dutyValues.map(decodeDuty),

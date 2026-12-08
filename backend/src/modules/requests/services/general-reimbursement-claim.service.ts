@@ -68,6 +68,7 @@ export class GeneralReimbursementClaimService {
 
     const formData = {
       personal: dto.personal || {},
+      voucherDetails: dto.voucherDetails || {},
       expenses,
       calculation,
       supportingDocuments: dto.supportingDocuments || [],
@@ -99,9 +100,15 @@ export class GeneralReimbursementClaimService {
           ? dto.supportingDocuments
           : existing.formData?.supportingDocuments || [];
 
+      const preservedVoucherDetails =
+        dto.voucherDetails !== undefined
+          ? dto.voucherDetails
+          : existing.formData?.voucherDetails || {};
+
       existing.formData = {
         ...existing.formData,
         ...formData,
+        voucherDetails: preservedVoucherDetails,
         supportingDocuments: preservedDocuments,
       };
       existing.totalAmount = calculation.totalAmount;
@@ -183,6 +190,7 @@ export class GeneralReimbursementClaimService {
       request.totalAmount = calculation.totalAmount;
       request.formData = {
         personal: dto.personal || {},
+        voucherDetails: dto.voucherDetails || {},
         expenses: dto.expenses,
         calculation,
         supportingDocuments: dto.supportingDocuments || [],

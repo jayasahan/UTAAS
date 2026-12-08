@@ -1,5 +1,6 @@
 import { Card } from '../../components/common/Card';
 import { Table, TableCell, TableHead } from '../../components/common/Table';
+import { restoreGeneralVoucherDetails } from '../general-reimbursement/persistence';
 import {
   formatLkrAmount,
   restorePersonalInfo,
@@ -106,6 +107,20 @@ export function ReimbursementClaimDetails({
   requestType: string | null;
 }) {
   const personal = restorePersonalInfo(formData);
+  const voucherDetails =
+    kind === 'general-reimbursement'
+      ? restoreGeneralVoucherDetails(formData)
+      : null;
+  const voucherFields = voucherDetails
+    ? [
+        ['Financial year', voucherDetails.financialYear],
+        ['Programme', voucherDetails.programme],
+        ['Expenditure item', voucherDetails.expenditureItem],
+        ['Project', voucherDetails.project],
+        ['Description', voucherDetails.description],
+        ['Payable to', voucherDetails.payableTo],
+      ].filter(([, value]) => Boolean(value))
+    : [];
   const expenses =
     kind === 'general-reimbursement' ? readExpenseRows(formData) : [];
   const duties = kind === 'examination-duty' ? readDutyRows(formData) : [];
@@ -154,6 +169,21 @@ export function ReimbursementClaimDetails({
       {kind === 'general-reimbursement' && (
         <Card className="space-y-4">
           <h2 className="text-lg font-bold text-brand">Expense particulars</h2>
+          {voucherFields.length > 0 && (
+            <dl className="grid min-w-0 gap-4 border-b border-border pb-4 sm:grid-cols-2">
+              {voucherFields.map(([label, value]) => (
+                <div
+                  key={label}
+                  className={`min-w-0 [overflow-wrap:anywhere]${label === 'Description' || label === 'Payable to' ? ' sm:col-span-2' : ''}`}
+                >
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="whitespace-pre-wrap font-semibold text-ink">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {expenses.length === 0 ? (
             <p className="text-sm text-muted">No expense entries recorded.</p>
           ) : (

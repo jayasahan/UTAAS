@@ -90,8 +90,17 @@ describe('GeneralReimbursementClaimService', () => {
   });
 
   it('should save a new draft and compute totalAmount server-side', async () => {
+    const voucherDetails = {
+      financialYear: '2026',
+      programme: '02 — Academic & Teaching',
+      expenditureItem: '1201 — Stationery & Office Requisites',
+      project: 'Faculty of Engineering',
+      description: 'Laboratory cables and printing materials',
+      payableTo: 'Dr. Hansana H.A.J.',
+    };
     const saved = await service.saveDraft(mockUser, {
       personal: { fullName: 'Dr. Hansana H.A.J.', department: 'EIE' },
+      voucherDetails,
       expenses: [
         { date: '2026-11-10', description: 'Lab cables', amount: 1250.5 },
         { date: '2026-11-12', description: 'Printing', amount: 749.5 },
@@ -102,6 +111,7 @@ describe('GeneralReimbursementClaimService', () => {
     expect(saved.currentStageKey).toBe('DRAFT');
     expect(saved.totalAmount).toBe(2000);
     expect(saved.trackingNumber).toBe('UTR-2026-0101');
+    expect(saved.formData.voucherDetails).toEqual(voucherDetails);
   });
 
   it('should update an existing draft without creating a new tracking number', async () => {
@@ -110,7 +120,17 @@ describe('GeneralReimbursementClaimService', () => {
       applicantId: mockUser.id,
       status: RequestStatus.DRAFT,
       currentStageKey: 'DRAFT',
-      formData: { supportingDocuments: [{ name: 'old.pdf', url: '/u/old.pdf', documentType: 'RECEIPT' }] },
+      formData: {
+        voucherDetails: {
+          financialYear: '2026',
+          programme: '02 — Academic',
+          expenditureItem: '1201',
+          project: 'EIE',
+          description: 'Stationery claim',
+          payableTo: 'Dr. Hansana H.A.J.',
+        },
+        supportingDocuments: [{ name: 'old.pdf', url: '/u/old.pdf', documentType: 'RECEIPT' }],
+      },
     });
 
     const updated = await service.saveDraft(
@@ -123,10 +143,19 @@ describe('GeneralReimbursementClaimService', () => {
 
     expect(updated.totalAmount).toBe(500);
     expect(updated.formData.supportingDocuments).toHaveLength(1);
+    expect(updated.formData.voucherDetails.financialYear).toBe('2026');
     expect(mockTrackingService.generateTrackingNumber).not.toHaveBeenCalled();
   });
 
   it('should submit a valid general reimbursement claim and route to HEAD_OF_DEPARTMENT', async () => {
+    const voucherDetails = {
+      financialYear: '2026',
+      programme: '02 — Academic & Teaching',
+      expenditureItem: '1409 — Other Services',
+      project: 'Faculty of Engineering',
+      description: 'Workshop registration reimbursement',
+      payableTo: 'Dr. Hansana H.A.J.',
+    };
     mockManager.findOne.mockResolvedValue({
       id: 'req-submitted-1',
       trackingNumber: 'UTR-2026-0101',
@@ -137,6 +166,7 @@ describe('GeneralReimbursementClaimService', () => {
 
     const result = await service.submitClaim(mockUser, {
       personal: { fullName: 'Dr. Hansana H.A.J.', designation: 'Senior Lecturer', department: 'EIE', staffId: 'ENG/AC/0101' },
+      voucherDetails,
       expenses: [{ date: '2026-11-15', description: 'Workshop fee', amount: 3500 }],
       declaration: true,
     });
@@ -145,6 +175,7 @@ describe('GeneralReimbursementClaimService', () => {
     expect(result.currentStageKey).toBe('HEAD_OF_DEPARTMENT');
     expect(result.totalAmount).toBe(3500);
     expect(mockManager.save).toHaveBeenCalledTimes(3); // Request, StageHistory[], AuditEvent
+    expect(mockManager.save.mock.calls[0][1].formData.voucherDetails).toEqual(voucherDetails);
   });
 
   it('should reject submission when total amount is zero or declaration is false', async () => {

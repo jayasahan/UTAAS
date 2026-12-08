@@ -286,6 +286,14 @@ describe('authenticated request pages', () => {
           department: 'EIE',
           staffId: 'ENG/AC/0101',
         },
+        voucherDetails: {
+          financialYear: '2026',
+          programme: '02 — Academic & Teaching',
+          expenditureItem: '1409 — Other Services',
+          project: 'Faculty of Engineering',
+          description: 'Workshop attendance and registration fees',
+          payableTo: 'Dr. Hansana H.A.J.',
+        },
         expenses: [
           {
             id: '1',
@@ -345,6 +353,11 @@ describe('authenticated request pages', () => {
     );
 
     expect(await screen.findByText('Expense particulars')).toBeInTheDocument();
+    expect(screen.getByText('02 — Academic & Teaching')).toBeInTheDocument();
+    expect(screen.getByText('1409 — Other Services')).toBeInTheDocument();
+    expect(
+      screen.getByText('Workshop attendance and registration fees'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Workshop registration fee')).toBeInTheDocument();
     expect(screen.getByText('INV-42')).toBeInTheDocument();
     expect(screen.getByText('workshop-receipt.pdf')).toBeInTheDocument();

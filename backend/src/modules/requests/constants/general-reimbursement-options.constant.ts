@@ -1,3 +1,10 @@
+export const GENERAL_REIMBURSEMENT_FINANCIAL_YEAR_OPTIONS = [
+  '2026',
+  '2025',
+  '2024',
+  '2023',
+];
+
 export const GENERAL_REIMBURSEMENT_EXPENSE_CATEGORIES = [
   'Travel & Subsistence',
   'Stationery & Printing',
