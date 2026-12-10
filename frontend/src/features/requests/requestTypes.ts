@@ -70,7 +70,7 @@ export function draftResumeHref(
     return `/requests/new/general-reimbursement?draftId=${encodedId}`;
   if (kind === 'examination-duty')
     return `/requests/new/examination-duty?draftId=${encodedId}`;
-  return `/requests/new?draftId=${encodedId}`;
+  return `/requests/new/paper-marking?draftId=${encodedId}`;
 }
 
 export function detailApiPathForKind(

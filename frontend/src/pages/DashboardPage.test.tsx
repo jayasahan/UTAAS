@@ -317,7 +317,7 @@ describe('lecturer dashboard', () => {
 
     expect(
       await screen.findByRole('link', { name: /Continue Draft/ }),
-    ).toHaveAttribute('href', '/requests/new?draftId=draft-1');
+    ).toHaveAttribute('href', '/requests/new/paper-marking?draftId=draft-1');
     expect(
       screen.getByRole('link', { name: /Track Applications/ }),
     ).toHaveAttribute('href', '/requests/tracked-1');

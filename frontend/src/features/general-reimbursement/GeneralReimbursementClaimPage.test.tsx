@@ -367,4 +367,131 @@ describe('GeneralReimbursementClaimPage', () => {
       'Conference travel reimbursement',
     );
   });
+
+  it('loads a returned general reimbursement claim from ?correctionId, saves corrections, and resubmits', async () => {
+    const user = userEvent.setup();
+    const calls: { url: string; method: string; body?: unknown }[] = [];
+    const fetcher = vi.fn(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        calls.push({
+          url,
+          method,
+          body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        });
+        if (url.endsWith('/auth/me')) return ok(lecturerProfile);
+        if (
+          url.endsWith('/requests/general-reimbursement/options/form-dropdowns')
+        )
+          return ok(dropdownResponse);
+        if (
+          method === 'GET' &&
+          url.endsWith(`/requests/general-reimbursement/${draftId}`)
+        ) {
+          return ok({
+            id: draftId,
+            trackingNumber: 'UT-2026-GR-RET',
+            status: 'RETURNED_FOR_CORRECTION',
+            totalAmount: 1800,
+            formData: {
+              personal: {
+                fullName: 'Dr. Returned Applicant',
+                designation: 'Professor',
+                department: 'EIE',
+                staffId: 'ENG/AC/0101',
+              },
+              voucherDetails: {
+                financialYear: '2026',
+                programme: '01 — Administration',
+                expenditureItem: '1101 — Travelling',
+                project: 'Faculty Development',
+                description: 'Conference travel reimbursement',
+              },
+              expenses: [
+                {
+                  id: '1',
+                  date: '2026-11-10',
+                  description: 'Conference travel',
+                  category: 'Travel & Subsistence',
+                  amount: 1800,
+                },
+              ],
+              supportingDocuments: [
+                {
+                  name: 'receipt.pdf',
+                  url: '/api/v1/requests/documents/staff-1__receipt.pdf',
+                  documentType: 'RECEIPT',
+                },
+              ],
+              declaration: false,
+            },
+          });
+        }
+        if (
+          method === 'POST' &&
+          url.includes(`/requests/general-reimbursement/draft?draftId=${draftId}`)
+        ) {
+          return ok({
+            id: draftId,
+            trackingNumber: 'UT-2026-GR-RET',
+            status: 'RETURNED_FOR_CORRECTION',
+            totalAmount: 1800,
+            formData: {},
+          });
+        }
+        if (
+          method === 'POST' &&
+          url.endsWith(`/requests/${draftId}/actions`)
+        ) {
+          return ok({
+            id: draftId,
+            trackingNumber: 'UT-2026-GR-RET',
+            status: 'UNDER_REVIEW',
+            totalAmount: 1800,
+            formData: {},
+          });
+        }
+        return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+      },
+    );
+    vi.stubGlobal('fetch', fetcher);
+
+    renderForm(`/requests/new/general-reimbursement?correctionId=${draftId}`);
+
+    expect(
+      await screen.findByText(/Loaded returned claim UT-2026-GR-RET for correction/),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Next: Claim details' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await user.type(
+      screen.getByLabelText('Applicant remarks (optional)'),
+      'Updated receipt attached',
+    );
+    await user.click(
+      screen.getByLabelText(
+        'I declare that the information provided is accurate and supported by valid documents.',
+      ),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Resubmit Application →' }),
+    );
+
+    expect(
+      await screen.findByText('Submitted detail destination'),
+    ).toBeInTheDocument();
+    const actionCall = calls.find((c) =>
+      c.url.endsWith(`/requests/${draftId}/actions`),
+    );
+    expect(actionCall?.body).toEqual({
+      action: 'RESUBMIT',
+      comments: 'Updated receipt attached',
+    });
+  });
 });

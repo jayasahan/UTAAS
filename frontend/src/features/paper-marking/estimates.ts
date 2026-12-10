@@ -72,7 +72,6 @@ export function verifiedRatesFromCircular(
 
   const continuous = circular.rates.CONTINUOUS_ASSESSMENT;
   const undergradDiss = circular.rates.UNDERGRAD_DISSERTATION;
-
   return {
     circularReference: circular.circularReference,
     setting: amounts.PAPER_SETTING,
