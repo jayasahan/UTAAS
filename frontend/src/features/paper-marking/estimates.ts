@@ -12,6 +12,8 @@ export interface VerifiedRates {
   secondMarking: number;
   assessmentPerHour: number;
   assessmentPerCandidate: number;
+  continuousAssessment?: number | undefined;
+  undergradDissertation?: number | undefined;
 }
 
 const baseRateUnits = {
@@ -68,6 +70,8 @@ export function verifiedRatesFromCircular(
     return undefined;
   }
 
+  const continuous = circular.rates.CONTINUOUS_ASSESSMENT;
+  const undergradDiss = circular.rates.UNDERGRAD_DISSERTATION;
   return {
     circularReference: circular.circularReference,
     setting: amounts.PAPER_SETTING,
@@ -77,6 +81,45 @@ export function verifiedRatesFromCircular(
     secondMarking: amounts.SECOND_MARKING,
     assessmentPerHour,
     assessmentPerCandidate,
+    ...(continuous && isMoney(continuous.rate)
+      ? { continuousAssessment: continuous.rate }
+      : {}),
+    ...(undergradDiss && isMoney(undergradDiss.rate)
+      ? { undergradDissertation: undergradDiss.rate }
+      : {}),
+  };
+}
+
+/** Resolve per-row marking rate & unit from the selected examination type. */
+export function effectiveMarkingRates(
+  examType: string,
+  rates: VerifiedRates,
+): { marking: number; secondMarking: number; unit: string } {
+  const normalized = examType.toLowerCase();
+  if (
+    normalized.includes('continuous assessment') ||
+    normalized.includes('(ca)')
+  ) {
+    const caRate = rates.continuousAssessment ?? 25;
+    return { marking: caRate, secondMarking: caRate, unit: 'student' };
+  }
+  if (normalized.includes('first & qualifying')) {
+    return { marking: 80, secondMarking: 80, unit: 'script' };
+  }
+  if (
+    normalized.includes('comprehensive design project') ||
+    normalized.includes('fyp')
+  ) {
+    const fypRate = rates.undergradDissertation ?? 600;
+    return { marking: fypRate, secondMarking: fypRate, unit: 'report' };
+  }
+  if (normalized.includes('postgraduate')) {
+    return { marking: 30, secondMarking: 30, unit: 'script' };
+  }
+  return {
+    marking: rates.marking,
+    secondMarking: rates.secondMarking,
+    unit: 'script',
   };
 }
 export interface PaperEstimate {
@@ -115,6 +158,7 @@ export function estimatePaperBreakdown(
     return null;
   // Match the inspected service: round each fee line before summing.
   const round = (value: number) => Number(value.toFixed(2));
+  const rowRates = effectiveMarkingRates(paper.examType, rates);
   const amounts = counts.map((value, index) =>
     round(
       Number(value) *
@@ -122,8 +166,8 @@ export function estimatePaperBreakdown(
           rates.setting,
           rates.moderation,
           rates.translation,
-          rates.marking,
-          rates.secondMarking,
+          rowRates.marking,
+          rowRates.secondMarking,
         ][index]!,
     ),
   );

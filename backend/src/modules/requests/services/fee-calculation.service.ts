@@ -113,14 +113,30 @@ export class FeeCalculationService {
       aggregated.paperTranslationCount = (aggregated.paperTranslationCount || 0) + (Number(paper.translationCount) || 0);
 
       // Calculate effective script marking count factoring in multi-examiner questions share
+      let effectiveScriptCount = Number(paper.scriptCount) || 0;
       if (paper.markingShare && paper.markingShare.isShared && paper.markingShare.totalQuestions) {
         const markingProp = paper.markingShare.totalQuestions > 0
           ? (Number(paper.markingShare.questionsClaimed) || 0) / Number(paper.markingShare.totalQuestions)
           : 0;
-        const totalScripts = Number(paper.scriptCount) || 0;
-        aggregated.scriptMarkingCount = (aggregated.scriptMarkingCount || 0) + Number((totalScripts * markingProp).toFixed(2));
+        effectiveScriptCount = Number((effectiveScriptCount * markingProp).toFixed(2));
+      }
+
+      const normalizedExamType = (paper.examType || '').toLowerCase();
+      if (
+        normalizedExamType.includes('continuous assessment') ||
+        normalizedExamType.includes('(ca)')
+      ) {
+        aggregated.continuousAssessmentCount =
+          (aggregated.continuousAssessmentCount || 0) + effectiveScriptCount;
+      } else if (
+        normalizedExamType.includes('comprehensive design project') ||
+        normalizedExamType.includes('fyp')
+      ) {
+        aggregated.dissertationUndergradCount =
+          (aggregated.dissertationUndergradCount || 0) + effectiveScriptCount;
       } else {
-        aggregated.scriptMarkingCount = (aggregated.scriptMarkingCount || 0) + (Number(paper.scriptCount) || 0);
+        aggregated.scriptMarkingCount =
+          (aggregated.scriptMarkingCount || 0) + effectiveScriptCount;
       }
 
       aggregated.secondMarkingCount = (aggregated.secondMarkingCount || 0) + (Number(paper.secondMarkingCount) || 0);

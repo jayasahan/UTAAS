@@ -3,3 +3,104 @@
   background-color: var(--color-canvas);
   color: var(--color-ink);
 }
+
+/* Visible horizontal separator between paper rows */
+.paper-payment-table .ds-table tbody td {
+  border-bottom: 2px solid #cbd5e1;
+}
+
+/* Section group vertical dividers & subtle shading */
+.paper-payment-table .ds-table thead tr:first-child th:nth-child(4),
+.paper-payment-table .ds-table thead tr:nth-child(2) th:nth-child(1),
+.paper-payment-table .ds-table tbody td:nth-child(4),
+.paper-payment-table .ds-table thead tr:first-child th:nth-child(5),
+.paper-payment-table .ds-table thead tr:nth-child(2) th:nth-child(7),
+.paper-payment-table .ds-table tbody td:nth-child(10),
+.paper-payment-table .ds-table thead tr:first-child th:nth-child(6),
+.paper-payment-table .ds-table thead tr:nth-child(2) th:nth-child(11),
+.paper-payment-table .ds-table tbody td:nth-child(14),
+.paper-payment-table .ds-table thead tr:first-child th:nth-child(7),
+.paper-payment-table .ds-table tbody td:nth-child(18) {
+  border-left: 2px solid #94a3b8;
+}
+
+/* Setting / Moderating / Translating (cols 4-9) */
+.paper-payment-table .ds-table thead tr:first-child th:nth-child(4) {
+  background-color: #dbeafe;
+  color: var(--color-brand);
+}
+.paper-payment-table .ds-table thead tr:nth-child(2) th:nth-child(-n + 6) {
+  background-color: #eff6ff;
+}
+.paper-payment-table .ds-table tbody td:nth-child(n + 4):nth-child(-n + 9) {
+  background-color: rgba(239, 246, 255, 0.45);
+}
+
+/* Marking scripts (cols 10-13) */
+.paper-payment-table .ds-table thead tr:first-child th:nth-child(5) {
+  background-color: #d1fae5;
+  color: var(--color-brand);
+}
+.paper-payment-table
+  .ds-table
+  thead
+  tr:nth-child(2)
+  th:nth-child(n + 7):nth-child(-n + 10) {
+  background-color: #ecfdf5;
+}
+.paper-payment-table .ds-table tbody td:nth-child(n + 10):nth-child(-n + 13) {
+  background-color: rgba(236, 253, 245, 0.45);
+}
+
+/* Assessing Practical / Clinical / Oral (cols 14-17) */
+.paper-payment-table .ds-table thead tr:first-child th:nth-child(6) {
+  background-color: #fef3c7;
+  color: var(--color-brand);
+}
+.paper-payment-table
+  .ds-table
+  thead
+  tr:nth-child(2)
+  th:nth-child(n + 11):nth-child(-n + 14) {
+  background-color: #fffbeb;
+}
+.paper-payment-table .ds-table tbody td:nth-child(n + 14):nth-child(-n + 17) {
+  background-color: rgba(255, 251, 235, 0.5);
+}
+
+/* Sticky left identity columns (Semester + Title of paper) on desktop viewports */
+@media (min-width: 1024px) {
+  .paper-payment-table .ds-table thead tr:first-child th:nth-child(1),
+  .paper-payment-table .ds-table tbody td:nth-child(1) {
+    position: sticky;
+    left: 0;
+    box-sizing: border-box;
+    width: 112px;
+    min-width: 112px;
+    max-width: 112px;
+  }
+
+  .paper-payment-table .ds-table thead tr:first-child th:nth-child(2),
+  .paper-payment-table .ds-table tbody td:nth-child(2) {
+    position: sticky;
+    left: 112px;
+    box-sizing: border-box;
+    width: 176px;
+    min-width: 176px;
+    max-width: 176px;
+    box-shadow: 3px 0 6px -3px rgba(15, 23, 42, 0.14);
+  }
+
+  .paper-payment-table .ds-table thead tr:first-child th:nth-child(-n + 2) {
+    z-index: 30;
+  }
+
+  .paper-payment-table .ds-table tbody td:nth-child(-n + 2) {
+    z-index: 10;
+    background-color: var(--color-surface);
+  }
+
+  .paper-payment-table .ds-table tbody tr:nth-child(even) td:nth-child(-n + 2) {
+    background-color: #f8fafc;
+  }
+}

@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { Button } from '../../../components/common/Button';
 import {
   Checkbox,
@@ -7,6 +8,7 @@ import {
 } from '../../../components/common/FormControls';
 import { Table, TableCell, TableHead } from '../../../components/common/Table';
 import {
+  effectiveMarkingRates,
   estimatePaperBreakdown,
   estimateTotal,
   formatEstimate,
@@ -181,6 +183,10 @@ export function PaymentTable({
   structureExists?: boolean | undefined;
   registeredPaperType?: 'ESSAY' | 'MCQ' | 'COMBINED' | undefined;
 }) {
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const [focusedTitleRowId, setFocusedTitleRowId] = useState<string | null>(
+    null,
+  );
   function rowStructureContext(row: PaperRow) {
     if (!structureByCourse) {
       return {
@@ -284,7 +290,10 @@ export function PaymentTable({
   function paperSemesterField(row: PaperRow, index: number) {
     const id = `${row.id}-semester`;
     const error = errors.find((item) => item.field === id)?.message;
-    const entries = semesters.map((entry) => ({ value: entry, label: entry }));
+    const entries = semesters.map((entry) => ({
+      value: entry,
+      label: entry.replace(/^Semester\s+/i, ''),
+    }));
     const preservedUnavailableSemester =
       !coursesLoading &&
       Boolean(row.semester) &&
@@ -298,16 +307,16 @@ export function PaymentTable({
         options={entries}
         placeholder={
           coursesLoading
-            ? 'Loading choices…'
+            ? 'Loading…'
             : !semestersReady
-              ? 'Load academic choices'
+              ? 'Load…'
               : entries.length === 0
-                ? 'No choices available'
-                : 'Select semester'
+                ? 'None'
+                : 'Sem'
         }
         disabled={!semestersReady || entries.length === 0}
         required
-        className="min-w-44"
+        className="w-20 min-w-0"
         {...(error ? { error } : {})}
         {...(preservedUnavailableSemester
           ? {
@@ -397,22 +406,37 @@ export function PaymentTable({
         error={error?.message}
         required
       >
-        <div className="relative flex items-center w-full min-w-64">
+        <div className="relative flex items-center w-36 min-w-0">
           <input
             id={id}
             type="text"
-            value={row.title}
+            value={
+              matchedCourse &&
+              row.title ===
+                formatPaperCourseLabel(
+                  matchedCourse.code,
+                  matchedCourse.title,
+                ) &&
+              focusedTitleRowId !== row.id
+                ? matchedCourse.code
+                : row.title
+            }
+            title={row.title || undefined}
             required
             maxLength={200}
             placeholder={
               coursesLoading
-                ? 'Loading course choices…'
+                ? 'Loading…'
                 : rowCourses.length > 0
-                  ? 'Select course or enter paper title'
-                  : 'Enter paper title'
+                  ? 'Module code / title'
+                  : 'Paper title'
             }
             aria-invalid={error ? true : undefined}
             className="field-control pr-8 w-full"
+            onFocus={() => setFocusedTitleRowId(row.id)}
+            onBlur={() =>
+              setFocusedTitleRowId((prev) => (prev === row.id ? null : prev))
+            }
             onChange={(event) => onChange(row.id, 'title', event.target.value)}
           />
           <select
@@ -504,10 +528,84 @@ export function PaymentTable({
           ? `Estimates use the authenticated backend circular ${rates.circularReference} and its verified per-paper, per-script, per-hour, and per-candidate units. The backend calculates the final amount when the claim is submitted.`
           : 'Estimates are unavailable because a complete, unit-matched circular response is not available. Rates and amounts cannot be entered manually.'}
       </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-slate-200 bg-slate-50 px-3 py-2">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Jump to table section"
+        >
+          <span className="mr-1 text-xs font-medium text-muted">
+            Jump to:
+          </span>
+          {(
+            [
+              ['start', 'Paper Info'],
+              ['setting', 'Setting & Moderation'],
+              ['marking', 'Marking Scripts'],
+              ['practical', 'Practical / Oral'],
+              ['end', 'Totals & Actions'],
+            ] as const
+          ).map(([sectionKey, label]) => (
+            <button
+              key={sectionKey}
+              type="button"
+              onClick={() => {
+                const container = tableScrollRef.current;
+                if (!container) return;
+                const stickyOffset =
+                  typeof window !== 'undefined' && window.innerWidth >= 1024
+                    ? 288
+                    : 0;
+                const maxScroll = Math.max(
+                  0,
+                  container.scrollWidth - container.clientWidth,
+                );
+                let left = 0;
+                if (sectionKey === 'end') {
+                  left = maxScroll;
+                } else if (sectionKey !== 'start') {
+                  const headingMap = {
+                    setting: 'Setting / Moderating / Translating',
+                    marking: 'Marking scripts',
+                    practical: 'Assessing Practical / Clinical / Oral',
+                  } as const;
+                  const targetTh = Array.from(
+                    container.querySelectorAll('thead th[scope="colgroup"]'),
+                  ).find((th) =>
+                    th.textContent?.includes(headingMap[sectionKey]),
+                  ) as HTMLElement | undefined;
+                  if (targetTh) {
+                    const containerRect = container.getBoundingClientRect();
+                    const thRect = targetTh.getBoundingClientRect();
+                    const absoluteLeft =
+                      container.scrollLeft + (thRect.left - containerRect.left);
+                    left = Math.min(
+                      maxScroll,
+                      Math.max(0, absoluteLeft - stickyOffset),
+                    );
+                  }
+                }
+                if (typeof container.scrollTo === 'function') {
+                  container.scrollTo({ left, behavior: 'smooth' });
+                } else {
+                  container.scrollLeft = left;
+                }
+              }}
+              className="rounded-control border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-ink transition hover:border-brand hover:text-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-muted">
+          Tip: Hold Shift + scroll wheel or use top/bottom bars
+        </span>
+      </div>
       <div id="paper-table" className="paper-payment-table" tabIndex={-1}>
         <Table
           caption="Paper payment details"
           aria-describedby="rate-limitation"
+          scrollRef={tableScrollRef}
         >
           <thead>
             <tr>
@@ -736,9 +834,14 @@ export function PaymentTable({
                     )}
                   </TableCell>
                   <TableCell>
-                    {rates
-                      ? `${formatEstimate(rates.marking)} / script · ${formatEstimate(rates.secondMarking)} / script`
-                      : 'Unavailable'}
+                    {(() => {
+                      if (!rates) return 'Unavailable';
+                      const rowRates = effectiveMarkingRates(
+                        row.examType,
+                        rates,
+                      );
+                      return `${formatEstimate(rowRates.marking)} / ${rowRates.unit} · ${formatEstimate(rowRates.secondMarking)} / ${rowRates.unit}`;
+                    })()}
                   </TableCell>
                   <TableCell>
                     {formatEstimate(
