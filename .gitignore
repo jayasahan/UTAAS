@@ -43,11 +43,14 @@ coverage/
 *.sw?
 .DS_Store
 Thumbs.db
+~$*
 
 # Docker / Temporary
 docker-compose.override.yml
 tmp/
 temp/
+uploads/
+backend/uploads/
 
 # Agentic Development & AI Configuration Files
 AGENTS.md

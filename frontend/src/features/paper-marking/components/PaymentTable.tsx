@@ -1,0 +1,826 @@
+import { Button } from '../../../components/common/Button';
+import {
+  Checkbox,
+  FormField,
+  Input,
+  Select,
+} from '../../../components/common/FormControls';
+import { Table, TableCell, TableHead } from '../../../components/common/Table';
+import {
+  estimatePaperBreakdown,
+  estimateTotal,
+  formatEstimate,
+} from '../estimates';
+import type { VerifiedRates } from '../estimates';
+import type {
+  EditablePaperField,
+  FieldError,
+  PaperRow,
+  PaperShare,
+} from '../model';
+import { quantityLabels } from '../validation';
+import { OptionSelect } from '../../../components/common/OptionSelect';
+import type {
+  CourseModuleOption,
+  PaperDurationOption,
+  PaperTypeOption,
+  QuantityPresets,
+} from '../academicOptions';
+import {
+  coursesForSemester,
+  DEFAULT_PAPER_TYPES,
+  DEFAULT_QUANTITY_PRESETS,
+} from '../academicOptions';
+import { formatPaperCourseLabel } from '../model';
+import type { PaperStructureResponse } from '../structure/contracts';
+import {
+  rowCourseCode,
+  rowStructureLookup,
+  settingAvailability,
+} from '../structure/quotas';
+
+export function QuantitySelector({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  error,
+  disabled,
+  hint,
+  required,
+  className = '',
+}: {
+  id: string;
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+  error?: string | undefined;
+  disabled?: boolean | undefined;
+  hint?: string | undefined;
+  required?: boolean | undefined;
+  className?: string | undefined;
+}) {
+  return (
+    <FormField
+      id={id}
+      label={label}
+      hint={hint}
+      error={error}
+      required={required}
+    >
+      <div className="relative inline-flex items-center w-full">
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          value={value}
+          disabled={disabled}
+          required={required}
+          maxLength={16}
+          aria-invalid={error ? true : undefined}
+          className={`field-control pr-8 ${className}`}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <select
+          id={`${id}-dropdown`}
+          aria-label="Select preset"
+          tabIndex={-1}
+          value={options.includes(value) ? value : ''}
+          disabled={disabled}
+          className="absolute right-1 w-6 h-7 text-xs bg-transparent border-none text-slate-500 hover:text-slate-800 cursor-pointer focus:outline-none"
+          onChange={(event) => {
+            if (event.target.value !== '') {
+              onChange(event.target.value);
+            }
+          }}
+        >
+          <option value="" disabled hidden>
+            ▼
+          </option>
+          {options.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
+      </div>
+    </FormField>
+  );
+}
+
+export function PaymentTable({
+  papers,
+  rates,
+  errors,
+  onChange,
+  onSelectCourse,
+  onAdd,
+  onRemove,
+  semesters = [],
+  semestersReady = false,
+  examTypes = [],
+  examTypesReady = false,
+  allCourses,
+  courses = [],
+  courseMessage = '',
+  coursesLoading = false,
+  coursesUnverified = false,
+  durations,
+  durationsReady,
+  settingUnavailable = false,
+  totalQuestions,
+  structureByCourse,
+  examinerId,
+  fallbackCourseCode = '',
+  fallbackSemester = '',
+  fallbackExamType = '',
+  onShareChange = () => {},
+  quantityPresets,
+  paperTypes,
+  structureExists = false,
+  registeredPaperType,
+}: {
+  papers: PaperRow[];
+  rates?: VerifiedRates;
+  errors: FieldError[];
+  onChange: (id: string, key: EditablePaperField, value: string) => void;
+  onSelectCourse?: (
+    id: string,
+    courseCode: string,
+    courseTitle: string,
+  ) => void;
+  onAdd: () => void;
+  onRemove: (id: string) => void;
+  semesters?: readonly string[];
+  semestersReady?: boolean;
+  examTypes?: readonly string[];
+  examTypesReady?: boolean;
+  allCourses?: readonly CourseModuleOption[];
+  courses?: readonly CourseModuleOption[];
+  courseMessage?: string;
+  coursesLoading?: boolean;
+  coursesUnverified?: boolean;
+  durations: readonly PaperDurationOption[];
+  durationsReady: boolean;
+  settingUnavailable?: boolean;
+  totalQuestions?: number | undefined;
+  structureByCourse?: Readonly<Record<string, PaperStructureResponse | null>>;
+  examinerId?: string | undefined;
+  fallbackCourseCode?: string;
+  fallbackSemester?: string;
+  fallbackExamType?: string;
+  onShareChange?: (
+    id: string,
+    key: 'settingShare' | 'markingShare',
+    value: PaperShare | undefined,
+  ) => void;
+  quantityPresets?: QuantityPresets | undefined;
+  paperTypes?: readonly PaperTypeOption[] | undefined;
+  structureExists?: boolean | undefined;
+  registeredPaperType?: 'ESSAY' | 'MCQ' | 'COMBINED' | undefined;
+}) {
+  function rowStructureContext(row: PaperRow) {
+    if (!structureByCourse) {
+      return {
+        rowTotalQuestions: totalQuestions,
+        rowSettingUnavailable: settingUnavailable,
+        rowStructureExists: structureExists,
+        rowRegisteredPaperType: registeredPaperType,
+      };
+    }
+    const structure = rowStructureLookup(
+      structureByCourse,
+      row,
+      fallbackCourseCode,
+      fallbackSemester,
+      fallbackExamType,
+    );
+    const rowStructureExists = Boolean(structure?.exists);
+    const rowRegisteredPaperType = structure?.exists
+      ? (structure.paperStructure.paperType as 'ESSAY' | 'MCQ' | 'COMBINED')
+      : undefined;
+    const rowTotalQuestions = structure?.exists
+      ? structure.paperStructure.totalQuestions
+      : undefined;
+    const rowSettingUnavailable =
+      settingAvailability(structure, examinerId)?.wholePaperAvailable === false;
+    return {
+      rowTotalQuestions,
+      rowSettingUnavailable,
+      rowStructureExists,
+      rowRegisteredPaperType,
+    };
+  }
+
+  function shareControls(
+    row: PaperRow,
+    key: 'settingShare' | 'markingShare',
+    rowTotalQuestions: number | undefined,
+  ) {
+    const share = row[key];
+    const label =
+      key === 'settingShare' ? 'Share paper setting' : 'Share script marking';
+    const fieldId = `${row.id}-${key}`;
+    return (
+      <div className="mt-2 min-w-48 space-y-2">
+        <Checkbox
+          id={fieldId}
+          label={label}
+          checked={Boolean(share?.isShared)}
+          disabled={!rowTotalQuestions}
+          hint={
+            rowTotalQuestions
+              ? 'Enter the number of questions you are responsible for. The server checks the shared allocation.'
+              : 'A registered paper structure is required before entering a shared allocation.'
+          }
+          onChange={(event) =>
+            onShareChange(
+              row.id,
+              key,
+              event.target.checked && rowTotalQuestions
+                ? {
+                    isShared: true,
+                    totalQuestions: rowTotalQuestions,
+                    questionsClaimed: '0',
+                  }
+                : undefined,
+            )
+          }
+        />
+        {share?.isShared && (
+          <Input
+            id={`${fieldId}-questions`}
+            label={`${key === 'settingShare' ? 'Questions you will set' : 'Questions you will mark'} — paper`}
+            type="number"
+            min={0}
+            max={rowTotalQuestions}
+            step={1}
+            inputMode="numeric"
+            value={share.questionsClaimed}
+            hint={`Registered total: ${rowTotalQuestions} questions.`}
+            {...(errors.find((error) => error.field === `${fieldId}-questions`)
+              ? {
+                  error: errors.find(
+                    (error) => error.field === `${fieldId}-questions`,
+                  )!.message,
+                }
+              : {})}
+            onChange={(event) =>
+              onShareChange(row.id, key, {
+                ...share,
+                totalQuestions: rowTotalQuestions!,
+                questionsClaimed: event.target.value,
+              })
+            }
+          />
+        )}
+      </div>
+    );
+  }
+  const presets = quantityPresets ?? DEFAULT_QUANTITY_PRESETS;
+
+  function paperSemesterField(row: PaperRow, index: number) {
+    const id = `${row.id}-semester`;
+    const error = errors.find((item) => item.field === id)?.message;
+    const entries = semesters.map((entry) => ({ value: entry, label: entry }));
+    const preservedUnavailableSemester =
+      !coursesLoading &&
+      Boolean(row.semester) &&
+      semestersReady &&
+      !semesters.includes(row.semester);
+    return (
+      <OptionSelect
+        id={id}
+        label={`Semester — paper ${index + 1}`}
+        value={row.semester}
+        options={entries}
+        placeholder={
+          coursesLoading
+            ? 'Loading choices…'
+            : !semestersReady
+              ? 'Load academic choices'
+              : entries.length === 0
+                ? 'No choices available'
+                : 'Select semester'
+        }
+        disabled={!semestersReady || entries.length === 0}
+        required
+        className="min-w-44"
+        {...(error ? { error } : {})}
+        {...(preservedUnavailableSemester
+          ? {
+              hint: 'Your current value is preserved. Choose an available value before continuing.',
+            }
+          : {})}
+        onChange={(event) => onChange(row.id, 'semester', event.target.value)}
+      />
+    );
+  }
+
+  function paperExamTypeField(row: PaperRow, index: number) {
+    const id = `${row.id}-examType`;
+    const error = errors.find((item) => item.field === id)?.message;
+    const entries = examTypes.map((entry) => ({ value: entry, label: entry }));
+    const preservedUnavailableExamType =
+      !coursesLoading &&
+      Boolean(row.examType) &&
+      examTypesReady &&
+      !examTypes.includes(row.examType);
+    return (
+      <OptionSelect
+        id={id}
+        label={`Examination type — paper ${index + 1}`}
+        value={row.examType}
+        options={entries}
+        placeholder={
+          coursesLoading
+            ? 'Loading choices…'
+            : !examTypesReady
+              ? 'Load academic choices'
+              : entries.length === 0
+                ? 'No choices available'
+                : 'Select examination type'
+        }
+        disabled={!examTypesReady || entries.length === 0}
+        required
+        className="min-w-52"
+        {...(error ? { error } : {})}
+        {...(preservedUnavailableExamType
+          ? {
+              hint: 'Your current value is preserved. Choose an available value before continuing.',
+            }
+          : {})}
+        onChange={(event) => onChange(row.id, 'examType', event.target.value)}
+      />
+    );
+  }
+
+  function paperTitleField(row: PaperRow, index: number) {
+    const id = `${row.id}-title`;
+    const error = errors.find((item) => item.field === id);
+    const { courses: rowCourses, courseMessage: rowCourseMessage } =
+      allCourses !== undefined
+        ? coursesForSemester(allCourses, row.semester, {
+            status: coursesLoading
+              ? 'loading'
+              : semestersReady
+                ? 'ready'
+                : 'unavailable',
+            coursesUnverified,
+            fallbackCourseMessage: courseMessage,
+          })
+        : { courses, courseMessage };
+    const matchedCode = rowCourseCode(row);
+    const matchedCourse = matchedCode
+      ? rowCourses.find(
+          (course) => course.code.toUpperCase() === matchedCode.toUpperCase(),
+        )
+      : undefined;
+    const preservedUnavailableCourse =
+      !coursesLoading &&
+      Boolean(matchedCode) &&
+      !rowCourseMessage &&
+      rowCourses.length > 0 &&
+      !matchedCourse;
+    const hint = rowCourseMessage
+      ? rowCourseMessage
+      : preservedUnavailableCourse
+        ? 'Your current course is preserved. Choose an available course before continuing.'
+        : undefined;
+    return (
+      <FormField
+        id={id}
+        label={`Title of paper — paper ${index + 1}`}
+        hint={hint}
+        error={error?.message}
+        required
+      >
+        <div className="relative flex items-center w-full min-w-64">
+          <input
+            id={id}
+            type="text"
+            value={row.title}
+            required
+            maxLength={200}
+            placeholder={
+              coursesLoading
+                ? 'Loading course choices…'
+                : rowCourses.length > 0
+                  ? 'Select course or enter paper title'
+                  : 'Enter paper title'
+            }
+            aria-invalid={error ? true : undefined}
+            className="field-control pr-8 w-full"
+            onChange={(event) => onChange(row.id, 'title', event.target.value)}
+          />
+          <select
+            id={`${id}-course-dropdown`}
+            aria-label={`Select course for paper ${index + 1}`}
+            tabIndex={-1}
+            disabled={coursesLoading || rowCourses.length === 0}
+            value={matchedCourse?.code ?? ''}
+            className="absolute right-1 w-6 h-7 text-xs bg-transparent border-none text-slate-500 hover:text-slate-800 cursor-pointer focus:outline-none disabled:cursor-not-allowed disabled:opacity-40"
+            onChange={(event) => {
+              const code = event.target.value;
+              const selected = rowCourses.find(
+                (course) => course.code === code,
+              );
+              if (!selected) return;
+              if (onSelectCourse) {
+                onSelectCourse(row.id, selected.code, selected.title);
+              } else {
+                onChange(
+                  row.id,
+                  'title',
+                  formatPaperCourseLabel(selected.code, selected.title),
+                );
+              }
+            }}
+          >
+            <option value="" disabled hidden>
+              ▼
+            </option>
+            {rowCourses.map((course) => (
+              <option key={course.code} value={course.code}>
+                {formatPaperCourseLabel(course.code, course.title)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </FormField>
+    );
+  }
+
+  function quantityField(
+    row: PaperRow,
+    index: number,
+    key: keyof typeof quantityLabels | 'assessmentQuantity',
+    label: string,
+    presetList: string[],
+    rowSettingUnavailable: boolean,
+  ) {
+    const id = `${row.id}-${key}`;
+    const error = errors.find((item) => item.field === id);
+    return (
+      <QuantitySelector
+        id={id}
+        label={`${label} — paper ${index + 1}`}
+        value={row[key]}
+        options={presetList}
+        required
+        disabled={
+          key === 'settingCount' &&
+          rowSettingUnavailable &&
+          Number(row.settingCount) === 0
+        }
+        {...(key === 'settingCount' && rowSettingUnavailable
+          ? {
+              hint: 'Whole-paper setting is unavailable. Clear it to 0 or enter your question allocation using Share paper setting below.',
+            }
+          : {})}
+        className="min-w-32"
+        {...(error ? { error: error.message } : {})}
+        onChange={(val) => onChange(row.id, key, val)}
+      />
+    );
+  }
+  return (
+    <section aria-labelledby="payment-heading" className="space-y-4">
+      <h2 id="payment-heading" className="text-2xl font-bold text-brand">
+        Paper Setting, Marking & Assessment Particulars
+      </h2>
+      <p className="text-sm text-muted">
+        One row per paper. Scroll the table horizontally to reach all columns.
+        Duration describes the paper; assessment hours and candidates are
+        distinct units.
+      </p>
+      <p
+        id="rate-limitation"
+        className="rounded-control bg-blue-50 p-4 text-sm text-brand"
+      >
+        {rates
+          ? `Estimates use the authenticated backend circular ${rates.circularReference} and its verified per-paper, per-script, per-hour, and per-candidate units. The backend calculates the final amount when the claim is submitted.`
+          : 'Estimates are unavailable because a complete, unit-matched circular response is not available. Rates and amounts cannot be entered manually.'}
+      </p>
+      <div id="paper-table" className="paper-payment-table" tabIndex={-1}>
+        <Table
+          caption="Paper payment details"
+          aria-describedby="rate-limitation"
+        >
+          <thead>
+            <tr>
+              <TableHead rowSpan={2}>Semester</TableHead>
+              <TableHead rowSpan={2}>Title of paper</TableHead>
+              <TableHead rowSpan={2}>Examination type</TableHead>
+              <TableHead scope="colgroup" colSpan={6}>
+                Setting / Moderating / Translating
+              </TableHead>
+              <TableHead scope="colgroup" colSpan={4}>
+                Marking scripts
+              </TableHead>
+              <TableHead scope="colgroup" colSpan={4}>
+                Assessing Practical / Clinical / Oral
+              </TableHead>
+              <TableHead rowSpan={2}>Total estimate (LKR)</TableHead>
+              <TableHead rowSpan={2}>Actions</TableHead>
+            </tr>
+            <tr>
+              {[
+                'Paper type & questions',
+                'Duration (hours)',
+                'Papers set',
+                'Papers moderated',
+                'Papers translated',
+                'Amount (LKR)',
+                'Scripts marked',
+                'Second marking',
+                'Rate (LKR)',
+                'Amount (LKR)',
+                'Unit',
+                'Quantity',
+                'Rate (LKR)',
+                'Amount (LKR)',
+              ].map((label, index) => (
+                <TableHead key={index}>{label}</TableHead>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {papers.map((row, index) => {
+              const {
+                rowTotalQuestions,
+                rowSettingUnavailable,
+                rowStructureExists,
+                rowRegisteredPaperType,
+              } = rowStructureContext(row);
+              return (
+                <tr key={row.id} className="even:bg-slate-50">
+                  <TableCell>{paperSemesterField(row, index)}</TableCell>
+                  <TableCell>{paperTitleField(row, index)}</TableCell>
+                  <TableCell>{paperExamTypeField(row, index)}</TableCell>
+                  <TableCell>
+                    <div className="min-w-48 space-y-2">
+                      <OptionSelect
+                        id={`${row.id}-paperType`}
+                        label={`Paper type — paper ${index + 1}`}
+                        value={
+                          rowStructureExists && rowRegisteredPaperType
+                            ? rowRegisteredPaperType
+                            : row.paperType
+                        }
+                        options={(paperTypes ?? DEFAULT_PAPER_TYPES).map(
+                          (pt) => ({
+                            value: pt.value,
+                            label: pt.label,
+                          }),
+                        )}
+                        placeholder="Select paper type"
+                        disabled={rowStructureExists}
+                        required
+                        {...(rowStructureExists
+                          ? {
+                              hint: 'Paper structure registered by first lecturer.',
+                            }
+                          : {})}
+                        onChange={(event) =>
+                          onChange(row.id, 'paperType', event.target.value)
+                        }
+                      />
+                      {!rowStructureExists && (
+                        <div className="space-y-2">
+                          {(row.paperType === 'ESSAY' ||
+                            row.paperType === 'COMBINED') && (
+                            <QuantitySelector
+                              id={`${row.id}-essayQuestionCount`}
+                              label={`Essay questions — paper ${index + 1}`}
+                              value={row.essayQuestionCount}
+                              options={presets.essayQuestions}
+                              className="min-w-28"
+                              {...(errors.find(
+                                (e) =>
+                                  e.field === `${row.id}-essayQuestionCount`,
+                              )
+                                ? {
+                                    error: errors.find(
+                                      (e) =>
+                                        e.field ===
+                                        `${row.id}-essayQuestionCount`,
+                                    )!.message,
+                                  }
+                                : {})}
+                              onChange={(val) =>
+                                onChange(row.id, 'essayQuestionCount', val)
+                              }
+                            />
+                          )}
+                          {(row.paperType === 'MCQ' ||
+                            row.paperType === 'COMBINED') && (
+                            <QuantitySelector
+                              id={`${row.id}-mcqQuestionCount`}
+                              label={`MCQ questions — paper ${index + 1}`}
+                              value={row.mcqQuestionCount}
+                              options={presets.mcqQuestions}
+                              className="min-w-28"
+                              {...(errors.find(
+                                (e) => e.field === `${row.id}-mcqQuestionCount`,
+                              )
+                                ? {
+                                    error: errors.find(
+                                      (e) =>
+                                        e.field ===
+                                        `${row.id}-mcqQuestionCount`,
+                                    )!.message,
+                                  }
+                                : {})}
+                              onChange={(val) =>
+                                onChange(row.id, 'mcqQuestionCount', val)
+                              }
+                            />
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <OptionSelect
+                      id={`${row.id}-durationHours`}
+                      label={`Duration (hours) — paper ${index + 1}`}
+                      value={
+                        row.durationHours &&
+                        Number.isFinite(Number(row.durationHours))
+                          ? String(Number(row.durationHours))
+                          : row.durationHours
+                      }
+                      options={durations.map((duration) => ({
+                        value: String(duration.hours),
+                        label: duration.label,
+                      }))}
+                      placeholder={
+                        !durationsReady
+                          ? 'Load academic choices'
+                          : durations.length
+                            ? 'Select duration'
+                            : 'No durations available'
+                      }
+                      disabled={!durationsReady || durations.length === 0}
+                      required
+                      className="min-w-48"
+                      {...(errors.find(
+                        (error) => error.field === `${row.id}-durationHours`,
+                      )
+                        ? {
+                            error: errors.find(
+                              (error) =>
+                                error.field === `${row.id}-durationHours`,
+                            )!.message,
+                          }
+                        : {})}
+                      onChange={(event) =>
+                        onChange(row.id, 'durationHours', event.target.value)
+                      }
+                    />
+                  </TableCell>
+                  {[
+                    {
+                      key: 'settingCount' as const,
+                      optList: presets.paperSetting,
+                    },
+                    {
+                      key: 'moderationCount' as const,
+                      optList: presets.paperModeration,
+                    },
+                    {
+                      key: 'translationCount' as const,
+                      optList: presets.paperTranslation,
+                    },
+                  ].map(({ key, optList }) => (
+                    <TableCell key={key}>
+                      {quantityField(
+                        row,
+                        index,
+                        key,
+                        quantityLabels[key],
+                        optList,
+                        rowSettingUnavailable,
+                      )}
+                      {key === 'settingCount' &&
+                        shareControls(row, 'settingShare', rowTotalQuestions)}
+                    </TableCell>
+                  ))}
+                  <TableCell>
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.preparation ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {quantityField(
+                      row,
+                      index,
+                      'scriptCount',
+                      quantityLabels.scriptCount,
+                      presets.scriptsMarked,
+                      rowSettingUnavailable,
+                    )}
+                    {shareControls(row, 'markingShare', rowTotalQuestions)}
+                  </TableCell>
+                  <TableCell>
+                    {quantityField(
+                      row,
+                      index,
+                      'secondMarkingCount',
+                      quantityLabels.secondMarkingCount,
+                      presets.secondMarking,
+                      rowSettingUnavailable,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {rates
+                      ? `${formatEstimate(rates.marking)} / script · ${formatEstimate(rates.secondMarking)} / script`
+                      : 'Unavailable'}
+                  </TableCell>
+                  <TableCell>
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.marking ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Select
+                      id={`${row.id}-assessmentUnit`}
+                      label={`Assessment unit — paper ${index + 1}`}
+                      value={row.assessmentUnit}
+                      onChange={(event) =>
+                        onChange(row.id, 'assessmentUnit', event.target.value)
+                      }
+                      className="min-w-40"
+                    >
+                      <option value="candidates">Candidates</option>
+                      <option value="hours">Hours</option>
+                    </Select>
+                  </TableCell>
+                  <TableCell>
+                    {quantityField(
+                      row,
+                      index,
+                      'assessmentQuantity',
+                      `Assessment ${row.assessmentUnit}`,
+                      row.assessmentUnit === 'candidates'
+                        ? presets.assessmentCandidates
+                        : ['0', '1', '2', '3', '4', '5', '6', '8', '10', '12'],
+                      rowSettingUnavailable,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {rates
+                      ? formatEstimate(
+                          row.assessmentUnit === 'hours'
+                            ? rates.assessmentPerHour
+                            : rates.assessmentPerCandidate,
+                        )
+                      : 'Unavailable'}
+                  </TableCell>
+                  <TableCell>
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.assessment ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell className="bg-success-subtle font-semibold">
+                    {formatEstimate(
+                      estimatePaperBreakdown(row, rates)?.total ?? null,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      variant="ghost"
+                      aria-label={`Remove paper ${index + 1}`}
+                      onClick={() => onRemove(row.id)}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      </div>
+      {papers.length === 0 && (
+        <p className="text-sm text-muted">No papers added.</p>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Button id="add-paper" variant="ghost" onClick={onAdd}>
+          + Add paper row
+        </Button>
+        <p className="rounded-control bg-success-subtle p-4 font-semibold text-brand">
+          TOTAL PAYMENT ESTIMATE:{' '}
+          <output>{formatEstimate(estimateTotal(papers, rates))}</output>
+        </p>
+      </div>
+      <p className="text-sm text-muted">
+        Row amounts and the total are estimates. The server-confirmed total is
+        shown only after a successful submission response.
+      </p>
+    </section>
+  );
+}
