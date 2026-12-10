@@ -882,8 +882,8 @@ export class ExamPaperStructureService {
       .where("req.status NOT IN (:...excludedStatuses)", {
         excludedStatuses: [RequestStatus.DRAFT, RequestStatus.REJECTED],
       })
-      .andWhere("req.formData->'metadata'->>'academicYear' = :academicYear", { academicYear })
-      .andWhere("req.formData->'metadata'->>'examType' = :examType", { examType });
+      .andWhere("req.formData -> 'metadata' ->> 'academicYear' = :academicYear", { academicYear })
+      .andWhere("req.formData -> 'metadata' ->> 'examType' = :examType", { examType });
 
     if (excludeApplicantId) {
       qb.andWhere('req.applicantId != :excludeApplicantId', { excludeApplicantId });
