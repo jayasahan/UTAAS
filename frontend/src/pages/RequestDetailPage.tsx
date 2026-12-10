@@ -243,6 +243,20 @@ export function RequestDetailPage() {
               This claim has been returned for correction. Review the approval
               progress and history below for reviewer comments.
             </p>
+            {canEditCorrection ? (
+              <div className="mt-3">
+                <Link
+                  to={`/requests/new/${claimKind}?correctionId=${encodeURIComponent(detail.data.id)}`}
+                  className="inline-flex min-h-11 items-center justify-center rounded-control bg-action px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                >
+                  Edit &amp; resubmit
+                </Link>
+              </div>
+            ) : (
+              correctionEditReason && (
+                <p className="mt-2 text-sm text-muted">{correctionEditReason}</p>
+              )
+            )}
           </Alert>
         )}
       {detail.data && isPaperMarking && (

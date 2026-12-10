@@ -14,14 +14,12 @@ export interface VerifiedRates {
   assessmentPerCandidate: number;
 }
 
-const rateUnits = {
+const baseRateUnits = {
   PAPER_SETTING: 'per paper',
   PAPER_MODERATION: 'per paper',
   PAPER_TRANSLATION: 'per paper',
   SCRIPT_MARKING: 'per script',
   SECOND_MARKING: 'per script',
-  PRACTICAL_ASSESSMENT: 'per hour',
-  CANDIDATE_ASSESSMENT: 'per candidate',
 } as const;
 
 /** Accept rates only when every known backend line and unit matches its source contract. */
@@ -29,15 +27,47 @@ export function verifiedRatesFromCircular(
   circular: CircularRates | null | undefined,
 ): VerifiedRates | undefined {
   if (!circular?.circularReference.trim()) return undefined;
-  const amounts = {} as Record<keyof typeof rateUnits, number>;
-  for (const [key, unit] of Object.entries(rateUnits) as [
-    keyof typeof rateUnits,
-    (typeof rateUnits)[keyof typeof rateUnits],
+  const amounts = {} as Record<keyof typeof baseRateUnits, number>;
+  for (const [key, unit] of Object.entries(baseRateUnits) as [
+    keyof typeof baseRateUnits,
+    (typeof baseRateUnits)[keyof typeof baseRateUnits],
   ][]) {
     const item = circular.rates[key];
     if (!item || item.unit !== unit || !isMoney(item.rate)) return undefined;
     amounts[key] = item.rate;
   }
+
+  // Backend FeeCalculationService.getApprovedRates() returns PRACTICAL_ASSESSMENT
+  // with unit 'per script / candidate' and no separate CANDIDATE_ASSESSMENT key.
+  // Also accept legacy/fixture shape with 'per hour' + CANDIDATE_ASSESSMENT ('per candidate').
+  const practical = circular.rates.PRACTICAL_ASSESSMENT;
+  if (!practical || !isMoney(practical.rate)) return undefined;
+  let assessmentPerHour: number;
+  let assessmentPerCandidate: number;
+  if (practical.unit === 'per script / candidate') {
+    assessmentPerHour = practical.rate;
+    const candidate = circular.rates.CANDIDATE_ASSESSMENT;
+    if (candidate !== undefined) {
+      if (candidate.unit !== 'per candidate' || !isMoney(candidate.rate))
+        return undefined;
+      assessmentPerCandidate = candidate.rate;
+    } else {
+      assessmentPerCandidate = practical.rate;
+    }
+  } else if (practical.unit === 'per hour') {
+    const candidate = circular.rates.CANDIDATE_ASSESSMENT;
+    if (
+      !candidate ||
+      candidate.unit !== 'per candidate' ||
+      !isMoney(candidate.rate)
+    )
+      return undefined;
+    assessmentPerHour = practical.rate;
+    assessmentPerCandidate = candidate.rate;
+  } else {
+    return undefined;
+  }
+
   return {
     circularReference: circular.circularReference,
     setting: amounts.PAPER_SETTING,
@@ -45,8 +75,8 @@ export function verifiedRatesFromCircular(
     translation: amounts.PAPER_TRANSLATION,
     marking: amounts.SCRIPT_MARKING,
     secondMarking: amounts.SECOND_MARKING,
-    assessmentPerHour: amounts.PRACTICAL_ASSESSMENT,
-    assessmentPerCandidate: amounts.CANDIDATE_ASSESSMENT,
+    assessmentPerHour,
+    assessmentPerCandidate,
   };
 }
 export interface PaperEstimate {

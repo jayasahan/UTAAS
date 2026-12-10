@@ -345,4 +345,126 @@ describe('ExaminationDutyClaimPage', () => {
       'Invigilator',
     );
   });
+
+  it('loads a returned examination duty claim from ?correctionId, saves corrections, and resubmits', async () => {
+    const user = userEvent.setup();
+    const calls: { url: string; method: string; body?: unknown }[] = [];
+    const fetcher = vi.fn(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = String(input);
+        const method = init?.method ?? 'GET';
+        calls.push({
+          url,
+          method,
+          body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+        });
+        if (url.endsWith('/auth/me')) return ok(lecturerProfile);
+        if (url.endsWith('/requests/examination-duty/options/form-dropdowns'))
+          return ok(dropdownResponse);
+        if (
+          method === 'GET' &&
+          url.endsWith(`/requests/examination-duty/${draftId}`)
+        ) {
+          return ok({
+            id: draftId,
+            trackingNumber: 'UT-2026-ED-RET',
+            status: 'RETURNED_FOR_CORRECTION',
+            totalAmount: 2000,
+            formData: {
+              personal: {
+                fullName: 'Dr. Duty Returned',
+                designation: 'Professor',
+                department: 'EIE',
+                staffId: 'ENG/AC/0101',
+                address: 'Hapugala, Galle',
+              },
+              serviceDetails: {
+                financialYear: '2026',
+                position: 'Hall Supervisor',
+                examination: 'End Semester Examination — Semester 6',
+                examinationCentreHall: 'Faculty of Engineering — Hall B',
+                dutyPerformed: 'Invigilator',
+              },
+              duties: [
+                {
+                  id: '1',
+                  date: '2026-11-22',
+                  duty: 'Hall A Supervision',
+                  startTime: '13:30',
+                  endTime: '16:30',
+                  amount: 2000,
+                  dutyType: 'Hall Supervisor',
+                },
+              ],
+              supportingDocuments: [],
+              declaration: false,
+            },
+          });
+        }
+        if (
+          method === 'POST' &&
+          url.includes(`/requests/examination-duty/draft?draftId=${draftId}`)
+        ) {
+          return ok({
+            id: draftId,
+            trackingNumber: 'UT-2026-ED-RET',
+            status: 'RETURNED_FOR_CORRECTION',
+            totalAmount: 2000,
+            formData: {},
+          });
+        }
+        if (
+          method === 'POST' &&
+          url.endsWith(`/requests/${draftId}/actions`)
+        ) {
+          return ok({
+            id: draftId,
+            trackingNumber: 'UT-2026-ED-RET',
+            status: 'UNDER_REVIEW',
+            totalAmount: 2000,
+            formData: {},
+          });
+        }
+        return Promise.reject(new Error(`Unexpected request: ${method} ${url}`));
+      },
+    );
+    vi.stubGlobal('fetch', fetcher);
+
+    renderForm(`/requests/new/examination-duty?correctionId=${draftId}`);
+
+    expect(
+      await screen.findByText(/Loaded returned claim UT-2026-ED-RET for correction/),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Next: Duty details' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    await user.type(
+      screen.getByLabelText('Applicant remarks (optional)'),
+      'Corrected duty hours',
+    );
+    await user.click(
+      screen.getByLabelText(
+        'I declare that the information provided is accurate and supported by valid documents.',
+      ),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Resubmit Application →' }),
+    );
+
+    expect(
+      await screen.findByText('Submitted duty destination'),
+    ).toBeInTheDocument();
+    const actionCall = calls.find((c) =>
+      c.url.endsWith(`/requests/${draftId}/actions`),
+    );
+    expect(actionCall?.body).toEqual({
+      action: 'RESUBMIT',
+      comments: 'Corrected duty hours',
+    });
+  });
 });
