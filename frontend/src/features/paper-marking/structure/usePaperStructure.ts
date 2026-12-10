@@ -100,11 +100,18 @@ export function usePaperStructure(client: ApiClient | null, academic: unknown) {
 export interface PaperStructureTarget {
   courseCode: string;
   semester: string;
+  examType?: string;
 }
 
-export function structureMapKey(courseCode: string, semester: string): string {
+export function structureMapKey(
+  courseCode: string,
+  semester: string,
+  examType = '',
+): string {
   const code = courseCode.trim().toUpperCase();
   const sem = semester.trim();
+  const type = examType.trim();
+  if (sem && type) return `${code}::${sem}::${type}`;
   return sem ? `${code}::${sem}` : code;
 }
 
@@ -112,10 +119,11 @@ export interface PaperStructureEntry {
   key: string;
   courseCode: string;
   semester: string;
+  examType: string;
   resource: StructureResource;
 }
 
-/** Loads registered examination structures for every distinct (course, semester) selected across paper rows. */
+/** Loads registered examination structures for every distinct (course, semester, examType) selected across paper rows. */
 export function usePaperStructures(
   client: ApiClient | null,
   academic: { academicYear?: string; semester?: string; examType?: string },
@@ -123,8 +131,12 @@ export function usePaperStructures(
 ) {
   const academicYear = academic.academicYear?.trim() ?? '';
   const defaultSemester = academic.semester?.trim() ?? '';
-  const examType = academic.examType?.trim() ?? '';
-  const normalizedTargets: PaperStructureTarget[] = [];
+  const defaultExamType = academic.examType?.trim() ?? '';
+  const normalizedTargets: Array<{
+    courseCode: string;
+    semester: string;
+    examType: string;
+  }> = [];
   const seenKeys = new Set<string>();
   for (const item of targets) {
     const courseCode = (typeof item === 'string' ? item : item.courseCode)
@@ -135,17 +147,22 @@ export function usePaperStructures(
         ? defaultSemester
         : item.semester || defaultSemester
     ).trim();
-    if (!courseCode || !semester) continue;
-    const key = structureMapKey(courseCode, semester);
+    const examType = (
+      typeof item === 'string'
+        ? defaultExamType
+        : item.examType || defaultExamType
+    ).trim();
+    if (!courseCode || !semester || !examType) continue;
+    const key = structureMapKey(courseCode, semester, examType);
     if (seenKeys.has(key)) continue;
     seenKeys.add(key);
-    normalizedTargets.push({ courseCode, semester });
+    normalizedTargets.push({ courseCode, semester, examType });
   }
   const readyToQuery = Boolean(
-    client && academicYear && examType && normalizedTargets.length > 0,
+    client && academicYear && normalizedTargets.length > 0,
   );
   const batchKey = readyToQuery
-    ? JSON.stringify([academicYear, examType, normalizedTargets])
+    ? JSON.stringify([academicYear, normalizedTargets])
     : '';
   const latest = useRef(0);
   const [revision, setRevision] = useState(0);
@@ -158,10 +175,9 @@ export function usePaperStructures(
 
   useEffect(() => {
     if (!client || !batchKey) return;
-    const [year, type, items] = JSON.parse(batchKey) as [
+    const [year, items] = JSON.parse(batchKey) as [
       string,
-      string,
-      PaperStructureTarget[],
+      Array<{ courseCode: string; semester: string; examType: string }>,
     ];
     const controller = new AbortController();
     const sequence = ++latest.current;
@@ -172,13 +188,14 @@ export function usePaperStructures(
         async ({
           courseCode,
           semester,
+          examType,
         }): Promise<[string, StructureResource]> => {
-          const mapKey = structureMapKey(courseCode, semester);
+          const mapKey = structureMapKey(courseCode, semester, examType);
           const selected = {
             courseCode,
             academicYear: year,
             semester,
-            examType: type,
+            examType,
           };
           const expectedKey = selectionKey(selected);
           try {
@@ -246,7 +263,11 @@ export function usePaperStructures(
       result.batchKey === batchKey &&
       result.revision === revision;
     for (const target of normalizedTargets) {
-      const key = structureMapKey(target.courseCode, target.semester);
+      const key = structureMapKey(
+        target.courseCode,
+        target.semester,
+        target.examType,
+      );
       byKey[key] =
         matched && result.byKey[key]
           ? result.byKey[key]!
@@ -260,11 +281,16 @@ export function usePaperStructures(
 
   const entries: PaperStructureEntry[] = readyToQuery
     ? normalizedTargets.map((target) => {
-        const key = structureMapKey(target.courseCode, target.semester);
+        const key = structureMapKey(
+          target.courseCode,
+          target.semester,
+          target.examType,
+        );
         return {
           key,
           courseCode: target.courseCode,
           semester: target.semester,
+          examType: target.examType,
           resource: byKey[key]!,
         };
       })
@@ -275,7 +301,7 @@ export function usePaperStructures(
     data: null,
     message: !client
       ? 'Sign in to load the registered examination structure.'
-      : 'Select a semester and course in the paper table, along with academic year and examination type, to load the registered structure.',
+      : 'Select a semester, course, and examination type in the paper table, along with academic year, to load the registered structure.',
   };
 
   const refresh = useCallback(

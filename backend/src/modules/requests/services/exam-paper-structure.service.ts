@@ -160,9 +160,9 @@ export class ExamPaperStructureService {
 
     const academicYear = metadata?.academicYear?.trim();
     const defaultSemester = metadata?.semester?.trim() || '';
-    const examType = metadata?.examType?.trim();
+    const defaultExamType = metadata?.examType?.trim() || '';
 
-    if (!academicYear || !examType) {
+    if (!academicYear) {
       return registeredStructures;
     }
 
@@ -174,6 +174,7 @@ export class ExamPaperStructureService {
             title: metadata.courseTitle || metadata.courseCode,
             courseCode: metadata.courseCode,
             semester: defaultSemester,
+            examType: defaultExamType,
             durationHours: 3,
             settingCount: 1,
           },
@@ -183,14 +184,15 @@ export class ExamPaperStructureService {
       const rawCode = row.courseCode || metadata.courseCode || '';
       const courseCode = this.extractCourseCode(rawCode, row.title);
       const rowSemester = (row.semester || defaultSemester).trim();
-      if (!courseCode || !rowSemester) continue;
+      const rowExamType = (row.examType || defaultExamType).trim();
+      if (!courseCode || !rowSemester || !rowExamType) continue;
 
       let structure = await this.paperStructureRepo.findOne({
         where: {
           courseCode,
           academicYear,
           semester: rowSemester,
-          examType,
+          examType: rowExamType,
         },
       });
 
@@ -199,7 +201,7 @@ export class ExamPaperStructureService {
         structure = await this.registerFirstExaminerStructure(
           applicant,
           courseCode,
-          { ...metadata, semester: rowSemester },
+          { ...metadata, semester: rowSemester, examType: rowExamType },
           row,
         );
       } else {
@@ -882,8 +884,7 @@ export class ExamPaperStructureService {
       .where("req.status NOT IN (:...excludedStatuses)", {
         excludedStatuses: [RequestStatus.DRAFT, RequestStatus.REJECTED],
       })
-      .andWhere("req.formData -> 'metadata' ->> 'academicYear' = :academicYear", { academicYear })
-      .andWhere("req.formData -> 'metadata' ->> 'examType' = :examType", { examType });
+      .andWhere(`req."formData"->'metadata'->>'academicYear' = :academicYear`, { academicYear });
 
     if (excludeApplicantId) {
       qb.andWhere('req.applicantId != :excludeApplicantId', { excludeApplicantId });
@@ -894,9 +895,10 @@ export class ExamPaperStructureService {
 
     const requests = await qb.getMany();
 
-    // Filter requests that reference this specific course code and semester in paper rows or metadata
+    // Filter requests that reference this specific course code, semester, and exam type in paper rows or metadata
     return requests.filter((r) => {
       const metaSem = (r.formData?.metadata?.semester || '').trim();
+      const metaExamType = (r.formData?.metadata?.examType || '').trim();
       const papers = r.formData?.papers || [];
       if (papers.length > 0) {
         const matchedRow = papers.some((p: any) => {
@@ -904,13 +906,20 @@ export class ExamPaperStructureService {
             return false;
           }
           const rowSem = (p.semester || metaSem).trim();
-          return !rowSem || rowSem === semester;
+          const rowExamType = (p.examType || metaExamType).trim();
+          return (
+            (!rowSem || rowSem === semester) &&
+            (!rowExamType || rowExamType === examType)
+          );
         });
         if (matchedRow) return true;
       }
       const metaCode = r.formData?.metadata?.courseCode;
       if (metaCode && metaCode.trim().toUpperCase() === courseCode) {
-        return !metaSem || metaSem === semester;
+        return (
+          (!metaSem || metaSem === semester) &&
+          (!metaExamType || metaExamType === examType)
+        );
       }
       return false;
     });

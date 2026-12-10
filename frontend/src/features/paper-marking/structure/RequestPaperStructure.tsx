@@ -10,6 +10,7 @@ interface ClaimStructureTarget {
   key: string;
   courseCode: string;
   semester: string;
+  examType: string;
 }
 
 function extractClaimStructureTargets(
@@ -27,20 +28,31 @@ function extractClaimStructureTargets(
         : null;
   const defaultSemester =
     meta && typeof meta.semester === 'string' ? meta.semester.trim() : '';
+  const defaultExamType =
+    meta && typeof meta.examType === 'string' ? meta.examType.trim() : '';
   const targets: ClaimStructureTarget[] = [];
   const seen = new Set<string>();
-  const add = (courseCode: unknown, semester: unknown) => {
+  const add = (courseCode: unknown, semester: unknown, examType: unknown) => {
     if (typeof courseCode !== 'string') return;
     const normalized = courseCode.trim().toUpperCase();
     const sem =
       typeof semester === 'string' && semester.trim()
         ? semester.trim()
         : defaultSemester;
+    const type =
+      typeof examType === 'string' && examType.trim()
+        ? examType.trim()
+        : defaultExamType;
     if (!normalized) return;
-    const key = sem ? `${normalized}::${sem}` : normalized;
+    const key = [normalized, sem, type].filter(Boolean).join('::');
     if (seen.has(key)) return;
     seen.add(key);
-    targets.push({ key, courseCode: normalized, semester: sem });
+    targets.push({
+      key,
+      courseCode: normalized,
+      semester: sem,
+      examType: type,
+    });
   };
   if (Array.isArray(formData.papers)) {
     for (const entry of formData.papers) {
@@ -52,10 +64,11 @@ function extractClaimStructureTargets(
         !direct && typeof row.title === 'string'
           ? extractCourseCode(row.title)
           : '';
-      add(direct || extracted, row.semester);
+      add(direct || extracted, row.semester, row.examType);
     }
   }
-  if (targets.length === 0 && meta) add(meta.courseCode, meta.semester);
+  if (targets.length === 0 && meta)
+    add(meta.courseCode, meta.semester, meta.examType);
   return targets;
 }
 
@@ -73,7 +86,7 @@ export function RequestPaperStructure({
   currentStageKey: string;
   applicantDepartmentCode: string | null;
   viewerProfile?: StaffProfile | null;
-  onUpdated: () => void;
+  onUpdated: (notice?: string) => void;
 }) {
   const session = useSession();
   const profile = useRequestResource(
@@ -113,6 +126,7 @@ export function RequestPaperStructure({
             ...baseMetadata,
             courseCode: only.courseCode,
             ...(only.semester ? { semester: only.semester } : {}),
+            ...(only.examType ? { examType: only.examType } : {}),
           },
         }}
         status={status}
@@ -134,6 +148,7 @@ export function RequestPaperStructure({
               ...baseMetadata,
               courseCode: target.courseCode,
               ...(target.semester ? { semester: target.semester } : {}),
+              ...(target.examType ? { examType: target.examType } : {}),
             },
           }}
           status={status}

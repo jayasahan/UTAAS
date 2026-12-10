@@ -202,6 +202,15 @@ export function OfficerDecisionSection({
                 )}
               </div>
             </>
+          ) : review.currentStageKey === 'LECTURER_PROPORTION_CONSENSUS' ? (
+            <Alert title="Awaiting lecturer proportion review" tone="info">
+              <p>
+                This Paper Setting &amp; Marking claim is currently with the
+                lecturer(s) to confirm the HOD’s MCQ and Essay proportion
+                division. HOD approval will become available once lecturer
+                review completes.
+              </p>
+            </Alert>
           ) : (
             <p className="text-sm text-muted">
               No decision action is available for this role, request status, and

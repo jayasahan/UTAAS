@@ -105,6 +105,7 @@ export function ReviewStep({
                   : paper.title}
               </h4>
               {paper.semester && <p>Semester: {paper.semester}</p>}
+              {paper.examType && <p>Examination type: {paper.examType}</p>}
               <p>Duration: {paper.durationHours} hours</p>
               {paper.settingShare?.isShared && (
                 <p>

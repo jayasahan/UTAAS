@@ -64,18 +64,17 @@ describe('claim validation and estimates', () => {
     'rejects invalid money: %s',
     (value) => expect(isMoney(value)).toBe(false),
   );
-  it('requires academic fields, paper title, duration and a positive quantity', () => {
+  it('requires academic fields, paper title, examination type, duration and a positive quantity', () => {
     const form = createForm();
     const errors = validateStep(form, 1);
-    expect(errors).toHaveLength(8);
+    expect(errors).toHaveLength(7);
     expect(errors.map((error) => error.field)).toEqual(
       expect.arrayContaining([
         'academicYear',
         'degreeProgramme',
-        'examType',
-        'examinerRole',
         'paper-1-semester',
         'paper-1-title',
+        'paper-1-examType',
       ]),
     );
     form.papers[0]!.assessmentQuantity = '1.5';

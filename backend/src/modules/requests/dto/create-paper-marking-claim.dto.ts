@@ -44,17 +44,17 @@ export class CourseMetadataDto {
     example: 'End Semester Examination',
     description: 'Examination category (End Semester, Mid Semester, Continuous Assessment, etc.)',
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  examType: string;
+  examType?: string;
 
   @ApiPropertyOptional({
     example: 'First Examiner',
     description: 'Examiner appointment capacity (First Examiner, Second Examiner, Chief Examiner, Moderator)',
   })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  examinerRole: string;
+  examinerRole?: string;
 }
 
 export class MultiExaminerShareDto {
@@ -138,6 +138,14 @@ export class PaperRowDto {
   @IsString()
   @IsNotEmpty()
   title: string;
+
+  @ApiPropertyOptional({
+    example: 'End Semester Examination',
+    description: 'Examination type for this paper row',
+  })
+  @IsOptional()
+  @IsString()
+  examType?: string;
 
   @ApiPropertyOptional({ example: 3, description: 'Duration in hours' })
   @IsOptional()

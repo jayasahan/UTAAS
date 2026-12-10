@@ -54,17 +54,37 @@ export function rowSemester(
   return row.semester?.trim() || fallbackSemester.trim();
 }
 
+export function rowExamType(
+  row: { examType?: string },
+  fallbackExamType = '',
+): string {
+  return row.examType?.trim() || fallbackExamType.trim();
+}
+
 export function rowStructureLookup(
   structuresByKey: Readonly<Record<string, PaperStructureResponse | null>>,
-  row: { semester?: string; courseCode?: string; title?: string },
+  row: {
+    semester?: string;
+    examType?: string;
+    courseCode?: string;
+    title?: string;
+  },
   fallbackCourseCode = '',
   fallbackSemester = '',
+  fallbackExamType = '',
 ): PaperStructureResponse | null {
   const code = rowCourseCode(row, fallbackCourseCode);
   if (!code) return null;
   const sem = rowSemester(row, fallbackSemester);
-  const compositeKey = sem ? `${code}::${sem}` : code;
-  return structuresByKey[compositeKey] ?? structuresByKey[code] ?? null;
+  const examType = rowExamType(row, fallbackExamType);
+  const fullKey = sem && examType ? `${code}::${sem}::${examType}` : '';
+  const semKey = sem ? `${code}::${sem}` : code;
+  return (
+    (fullKey ? structuresByKey[fullKey] : undefined) ??
+    structuresByKey[semKey] ??
+    structuresByKey[code] ??
+    null
+  );
 }
 
 export function settingQuotaErrorsByCourse(
@@ -73,6 +93,7 @@ export function settingQuotaErrorsByCourse(
   examinerId?: string,
   fallbackCourseCode = '',
   fallbackSemester = '',
+  fallbackExamType = '',
 ): FieldError[] {
   return papers.flatMap((row) => {
     const data = rowStructureLookup(
@@ -80,6 +101,7 @@ export function settingQuotaErrorsByCourse(
       row,
       fallbackCourseCode,
       fallbackSemester,
+      fallbackExamType,
     );
     return settingQuotaErrors([row], data, examinerId);
   });

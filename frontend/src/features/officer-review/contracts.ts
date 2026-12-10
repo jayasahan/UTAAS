@@ -35,6 +35,12 @@ export interface ReviewPaperRow {
   semester?: string | null;
   courseCode?: string | null;
   title: string | null;
+  examType?: string | null;
+  paperType?: 'ESSAY' | 'MCQ' | 'COMBINED' | null;
+  essayQuestionCount?: number | null;
+  mcqQuestionCount?: number | null;
+  essayWeightPercent?: number | null;
+  mcqWeightPercent?: number | null;
   durationHours: number | null;
   settingCount: number | null;
   moderationCount: number | null;
@@ -183,6 +189,14 @@ function mapStrings<T extends readonly string[]>(
   ) as { [K in T[number]]: string | null };
 }
 
+function optionalNumeric(value: unknown): number | null {
+  if (value == null || value === '') return null;
+  const parsed = typeof value === 'string' ? Number(value) : value;
+  if (typeof parsed !== 'number' || !Number.isFinite(parsed) || parsed < 0)
+    throw new Error('Invalid claim review quantity');
+  return parsed;
+}
+
 function decodePaper(value: unknown): ReviewPaperRow {
   const row = record(value);
   const assessmentUnit = row.assessmentUnit;
@@ -192,10 +206,38 @@ function decodePaper(value: unknown): ReviewPaperRow {
     assessmentUnit !== 'candidates'
   )
     throw new Error('Invalid assessment unit');
+  const combinedConfig = optionalRecord(row.combinedPaperConfig);
+  const rawPaperType = optionalText(row.paperType);
+  const paperType =
+    rawPaperType === 'ESSAY' ||
+    rawPaperType === 'MCQ' ||
+    rawPaperType === 'COMBINED'
+      ? rawPaperType
+      : combinedConfig.isCombinedPaper === true
+        ? 'COMBINED'
+        : null;
+  const essayQuestionCount = optionalNumeric(
+    row.essayQuestionCount ?? combinedConfig.essayQuestionCount,
+  );
+  const mcqQuestionCount = optionalNumeric(
+    row.mcqQuestionCount ?? combinedConfig.mcqQuestionCount,
+  );
+  const essayWeightPercent = optionalNumeric(
+    combinedConfig.essayWeightPercent ?? row.essayWeightPercent,
+  );
+  const mcqWeightPercent = optionalNumeric(
+    combinedConfig.mcqWeightPercent ?? row.mcqWeightPercent,
+  );
   return {
     semester: optionalText(row.semester),
     courseCode: optionalText(row.courseCode),
     title: optionalText(row.title),
+    examType: optionalText(row.examType),
+    ...(paperType !== null ? { paperType } : {}),
+    ...(essayQuestionCount !== null ? { essayQuestionCount } : {}),
+    ...(mcqQuestionCount !== null ? { mcqQuestionCount } : {}),
+    ...(essayWeightPercent !== null ? { essayWeightPercent } : {}),
+    ...(mcqWeightPercent !== null ? { mcqWeightPercent } : {}),
     durationHours: optionalNumber(row.durationHours),
     settingCount: optionalNumber(row.settingCount),
     moderationCount: optionalNumber(row.moderationCount),

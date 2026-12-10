@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '../../components/common/Card';
 import { Alert, EmptyState } from '../../components/common/Feedback';
@@ -138,6 +139,7 @@ export function OfficerClaimReviewView({
   decisionNotice,
   onExecuteDecision,
   actionsEnabled = true,
+  paperMarkingSection,
 }: {
   review: OfficerClaimReview;
   onDownload?: (document: OfficerClaimReview['documents'][number]) => void;
@@ -146,7 +148,16 @@ export function OfficerClaimReviewView({
   decisionNotice?: string | null;
   onExecuteDecision?: (request: WorkflowActionRequest) => Promise<void>;
   actionsEnabled?: boolean;
+  paperMarkingSection?: ReactNode;
 }) {
+  const isProportionConsensus =
+    review.currentStageKey === 'LECTURER_PROPORTION_CONSENSUS';
+  const currentStageName = isProportionConsensus
+    ? 'Awaiting Lecturer Proportion Consensus'
+    : review.tracking.currentStage.name;
+  const currentAssignedRole = isProportionConsensus
+    ? 'LECTURER'
+    : review.tracking.currentStage.assignedRole.replaceAll('_', ' ');
   return (
     <div className="space-y-6">
       <Link
@@ -183,13 +194,13 @@ export function OfficerClaimReviewView({
       <Card className="bg-info-subtle">
         <p className="font-semibold text-info-ink">Approval workflow</p>
         <p className="mt-2 text-sm text-ink">
-          Current stage: {review.tracking.currentStage.name} · assigned role:{' '}
-          {review.tracking.currentStage.assignedRole.replaceAll('_', ' ')}
+          Current stage: {currentStageName} · assigned role:{' '}
+          {currentAssignedRole}
         </p>
       </Card>
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,2.15fr)_minmax(19rem,1fr)]">
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-6">
           <Card className="space-y-6">
             <section
               aria-labelledby="review-personal-title"
@@ -391,6 +402,7 @@ export function OfficerClaimReviewView({
                         <tr>
                           <TableHead>Semester</TableHead>
                           <TableHead>Paper</TableHead>
+                          <TableHead>Examination type</TableHead>
                           <TableHead>Duration (hours)</TableHead>
                           <TableHead>Setting</TableHead>
                           <TableHead>Moderation</TableHead>
@@ -410,14 +422,44 @@ export function OfficerClaimReviewView({
                                 '—'}
                             </TableCell>
                             <TableCell className="font-semibold text-brand">
-                              {paper.courseCode &&
-                              paper.title &&
-                              !paper.title
-                                .toUpperCase()
-                                .includes(paper.courseCode.toUpperCase())
-                                ? `${paper.courseCode} — ${paper.title}`
-                                : (paper.title ??
-                                  `Paper ${index + 1} — title unavailable`)}
+                              <div>
+                                {paper.courseCode &&
+                                paper.title &&
+                                !paper.title
+                                  .toUpperCase()
+                                  .includes(paper.courseCode.toUpperCase())
+                                  ? `${paper.courseCode} — ${paper.title}`
+                                  : (paper.title ??
+                                    `Paper ${index + 1} — title unavailable`)}
+                              </div>
+                              {(paper.paperType ||
+                                paper.essayQuestionCount != null ||
+                                paper.mcqQuestionCount != null ||
+                                (paper.essayWeightPercent != null &&
+                                  paper.mcqWeightPercent != null)) && (
+                                <p className="mt-1 text-xs font-normal text-muted">
+                                  {[
+                                    paper.paperType,
+                                    paper.essayQuestionCount != null
+                                      ? `Essay: ${paper.essayQuestionCount} Q`
+                                      : null,
+                                    paper.mcqQuestionCount != null
+                                      ? `MCQ: ${paper.mcqQuestionCount} Q`
+                                      : null,
+                                    paper.essayWeightPercent != null &&
+                                    paper.mcqWeightPercent != null
+                                      ? `Split: ${paper.essayWeightPercent}% Essay / ${paper.mcqWeightPercent}% MCQ`
+                                      : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </p>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {paper.examType ??
+                                review.academic.examType ??
+                                '—'}
                             </TableCell>
                             <TableCell>{paper.durationHours ?? '—'}</TableCell>
                             <TableCell>{paper.settingCount ?? '—'}</TableCell>
@@ -557,6 +599,7 @@ export function OfficerClaimReviewView({
               )}
             </section>
           </Card>
+          {paperMarkingSection}
         </div>
 
         <aside className="min-w-0 space-y-6">

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { decodeProfile } from '../auth/contracts';
 import { Card } from '../components/common/Card';
@@ -87,6 +88,14 @@ function RequestLoadState({
 export function RequestDetailPage() {
   const { requestId = '' } = useParams();
   const location = useLocation();
+  const [workflowNotice, setWorkflowNotice] = useState<{
+    requestId: string;
+    message: string;
+  } | null>(null);
+  const visibleWorkflowNotice =
+    workflowNotice !== null && workflowNotice.requestId === requestId
+      ? workflowNotice.message
+      : null;
   const routeState = location.state as {
     claimKind?: ClaimKind;
     submissionConfirmed?: unknown;
@@ -205,6 +214,11 @@ export function RequestDetailPage() {
         </header>
       )}
 
+      {visibleWorkflowNotice && (
+        <Alert title="Paper proportion updated" tone="success">
+          <p>{visibleWorkflowNotice}</p>
+        </Alert>
+      )}
       {!detail.data && (
         <RequestLoadState title="Request details" resource={detail} />
       )}
@@ -231,51 +245,70 @@ export function RequestDetailPage() {
             </p>
           </Alert>
         )}
-      {detail.data &&
-        isPaperMarking &&
-        detail.data.status !== 'RETURNED_FOR_CORRECTION' && (
-          <Card>
-            <h2 className="text-lg font-bold text-brand">Claim information</h2>
-            <dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
-              {displayMetadata(detail.data.formData).map((field) => (
-                <div
-                  key={field.label}
-                  className="min-w-0 [overflow-wrap:anywhere]"
-                >
-                  <dt className="text-sm text-muted">{field.label}</dt>
-                  <dd className="font-semibold text-ink">{field.value}</dd>
-                </div>
-              ))}
-              <div>
-                <dt className="text-sm text-muted">Request type</dt>
-                <dd className="font-semibold text-ink">
-                  {tracking.data?.requestType ?? 'Request type unavailable'}
-                </dd>
-              </div>
-            </dl>
-          </Card>
-        )}
+      {detail.data && isPaperMarking && (
+        <div className="flex flex-col gap-6">
+          {detail.data.status !== 'RETURNED_FOR_CORRECTION' && (
+            <div
+              className={
+                detail.data.currentStageKey === 'LECTURER_PROPORTION_CONSENSUS'
+                  ? 'order-2'
+                  : 'order-1'
+              }
+            >
+              <Card>
+                <h2 className="text-lg font-bold text-brand">
+                  Claim information
+                </h2>
+                <dl className="mt-4 grid min-w-0 gap-4 sm:grid-cols-2">
+                  {displayMetadata(detail.data.formData).map((field) => (
+                    <div
+                      key={field.label}
+                      className="min-w-0 [overflow-wrap:anywhere]"
+                    >
+                      <dt className="text-sm text-muted">{field.label}</dt>
+                      <dd className="font-semibold text-ink">{field.value}</dd>
+                    </div>
+                  ))}
+                  <div>
+                    <dt className="text-sm text-muted">Request type</dt>
+                    <dd className="font-semibold text-ink">
+                      {tracking.data?.requestType ?? 'Request type unavailable'}
+                    </dd>
+                  </div>
+                </dl>
+              </Card>
+            </div>
+          )}
+          <div
+            className={
+              detail.data.currentStageKey === 'LECTURER_PROPORTION_CONSENSUS'
+                ? 'order-1'
+                : 'order-2'
+            }
+          >
+            <RequestPaperStructure
+              key={detail.data.id}
+              formData={detail.data.formData}
+              status={detail.data.status}
+              currentStageKey={detail.data.currentStageKey}
+              applicantDepartmentCode={
+                detail.data.applicant?.department?.code ?? null
+              }
+              onUpdated={(message) => {
+                if (message) setWorkflowNotice({ requestId, message });
+                detail.retry();
+                tracking.retry();
+                history.retry();
+              }}
+            />
+          </div>
+        </div>
+      )}
       {detail.data && !isPaperMarking && (
         <ReimbursementClaimDetails
           kind={claimKind}
           formData={detail.data.formData}
           requestType={tracking.data?.requestType ?? null}
-        />
-      )}
-      {detail.data && isPaperMarking && (
-        <RequestPaperStructure
-          key={detail.data.id}
-          formData={detail.data.formData}
-          status={detail.data.status}
-          currentStageKey={detail.data.currentStageKey}
-          applicantDepartmentCode={
-            detail.data.applicant?.department?.code ?? null
-          }
-          onUpdated={() => {
-            detail.retry();
-            tracking.retry();
-            history.retry();
-          }}
         />
       )}
       <section
@@ -294,11 +327,21 @@ export function RequestDetailPage() {
             <Card className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-semibold text-brand">
-                  Current stage: {tracking.data.currentStage.name}
+                  Current stage:{' '}
+                  {tracking.data.currentStage.key ===
+                  'LECTURER_PROPORTION_CONSENSUS'
+                    ? 'Awaiting Lecturer Proportion Consensus'
+                    : tracking.data.currentStage.name}
                 </p>
                 <p className="text-sm text-muted">
                   Assigned role:{' '}
-                  {tracking.data.currentStage.assignedRole.replaceAll('_', ' ')}
+                  {tracking.data.currentStage.key ===
+                  'LECTURER_PROPORTION_CONSENSUS'
+                    ? 'LECTURER'
+                    : tracking.data.currentStage.assignedRole.replaceAll(
+                        '_',
+                        ' ',
+                      )}
                 </p>
               </div>
               <p className="font-bold text-brand">
