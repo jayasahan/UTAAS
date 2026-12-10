@@ -192,11 +192,11 @@ describe('academic dropdowns in the claim form', () => {
     await waitFor(() => expect(row1Course).toBeEnabled());
     await user.selectOptions(row1Course, 'EC5060');
     expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
-      'EC5060 — Software Engineering',
+      'EC5060',
     );
     await user.selectOptions(row1Course, 'EC5070');
     expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
-      'EC5070 — Computer Networks',
+      'EC5070',
     );
     await choose(user, 'Examination type — paper 1', 'Final');
     await choose(user, 'Duration', '3');
@@ -212,7 +212,7 @@ describe('academic dropdowns in the claim form', () => {
     await waitFor(() => expect(row2Course).toBeEnabled());
     await user.selectOptions(row2Course, 'EC6010');
     expect(screen.getByLabelText(/^Title of paper — paper 2/)).toHaveValue(
-      'EC6010 — Operating Systems',
+      'EC6010',
     );
     await choose(
       user,
@@ -286,7 +286,7 @@ describe('academic dropdowns in the claim form', () => {
       await waitFor(() => expect(courseSelect).toBeEnabled());
       await user.selectOptions(courseSelect, 'EC5060');
       expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
-        'EC5060 — Software Engineering',
+        'EC5060',
       );
       await choose(user, parent!, next!);
       expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
@@ -299,7 +299,7 @@ describe('academic dropdowns in the claim form', () => {
     await waitFor(() => expect(sem6Select).toBeEnabled());
     await user.selectOptions(sem6Select, 'EC6010');
     expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
-      'EC6010 — Operating Systems',
+      'EC6010',
     );
   });
 
@@ -455,7 +455,7 @@ describe('academic dropdowns in the claim form', () => {
     await waitFor(() => expect(courseSelect).toBeEnabled());
     await user.selectOptions(courseSelect, 'EC5060');
     expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
-      'EC5060 — Software Engineering',
+      'EC5060',
     );
     const nextClient = clientFor({
       staff: {

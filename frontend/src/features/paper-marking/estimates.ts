@@ -12,16 +12,16 @@ export interface VerifiedRates {
   secondMarking: number;
   assessmentPerHour: number;
   assessmentPerCandidate: number;
+  continuousAssessment?: number | undefined;
+  undergradDissertation?: number | undefined;
 }
 
-const rateUnits = {
+const baseRateUnits = {
   PAPER_SETTING: 'per paper',
   PAPER_MODERATION: 'per paper',
   PAPER_TRANSLATION: 'per paper',
   SCRIPT_MARKING: 'per script',
   SECOND_MARKING: 'per script',
-  PRACTICAL_ASSESSMENT: 'per hour',
-  CANDIDATE_ASSESSMENT: 'per candidate',
 } as const;
 
 /** Accept rates only when every known backend line and unit matches its source contract. */
@@ -29,15 +29,50 @@ export function verifiedRatesFromCircular(
   circular: CircularRates | null | undefined,
 ): VerifiedRates | undefined {
   if (!circular?.circularReference.trim()) return undefined;
-  const amounts = {} as Record<keyof typeof rateUnits, number>;
-  for (const [key, unit] of Object.entries(rateUnits) as [
-    keyof typeof rateUnits,
-    (typeof rateUnits)[keyof typeof rateUnits],
+  const amounts = {} as Record<keyof typeof baseRateUnits, number>;
+  for (const [key, unit] of Object.entries(baseRateUnits) as [
+    keyof typeof baseRateUnits,
+    (typeof baseRateUnits)[keyof typeof baseRateUnits],
   ][]) {
     const item = circular.rates[key];
     if (!item || item.unit !== unit || !isMoney(item.rate)) return undefined;
     amounts[key] = item.rate;
   }
+
+  // Backend FeeCalculationService.getApprovedRates() returns PRACTICAL_ASSESSMENT
+  // with unit 'per script / candidate' and no separate CANDIDATE_ASSESSMENT key.
+  // Also accept legacy/fixture shape with 'per hour' + CANDIDATE_ASSESSMENT ('per candidate').
+  const practical = circular.rates.PRACTICAL_ASSESSMENT;
+  if (!practical || !isMoney(practical.rate)) return undefined;
+  let assessmentPerHour: number;
+  let assessmentPerCandidate: number;
+  if (practical.unit === 'per script / candidate') {
+    assessmentPerHour = practical.rate;
+    const candidate = circular.rates.CANDIDATE_ASSESSMENT;
+    if (candidate !== undefined) {
+      if (candidate.unit !== 'per candidate' || !isMoney(candidate.rate))
+        return undefined;
+      assessmentPerCandidate = candidate.rate;
+    } else {
+      assessmentPerCandidate = practical.rate;
+    }
+  } else if (practical.unit === 'per hour') {
+    const candidate = circular.rates.CANDIDATE_ASSESSMENT;
+    if (
+      !candidate ||
+      candidate.unit !== 'per candidate' ||
+      !isMoney(candidate.rate)
+    )
+      return undefined;
+    assessmentPerHour = practical.rate;
+    assessmentPerCandidate = candidate.rate;
+  } else {
+    return undefined;
+  }
+
+  const continuous = circular.rates.CONTINUOUS_ASSESSMENT;
+  const undergradDiss = circular.rates.UNDERGRAD_DISSERTATION;
+
   return {
     circularReference: circular.circularReference,
     setting: amounts.PAPER_SETTING,
@@ -45,8 +80,47 @@ export function verifiedRatesFromCircular(
     translation: amounts.PAPER_TRANSLATION,
     marking: amounts.SCRIPT_MARKING,
     secondMarking: amounts.SECOND_MARKING,
-    assessmentPerHour: amounts.PRACTICAL_ASSESSMENT,
-    assessmentPerCandidate: amounts.CANDIDATE_ASSESSMENT,
+    assessmentPerHour,
+    assessmentPerCandidate,
+    ...(continuous && isMoney(continuous.rate)
+      ? { continuousAssessment: continuous.rate }
+      : {}),
+    ...(undergradDiss && isMoney(undergradDiss.rate)
+      ? { undergradDissertation: undergradDiss.rate }
+      : {}),
+  };
+}
+
+/** Resolve per-row marking rate & unit from the selected examination type. */
+export function effectiveMarkingRates(
+  examType: string,
+  rates: VerifiedRates,
+): { marking: number; secondMarking: number; unit: string } {
+  const normalized = examType.toLowerCase();
+  if (
+    normalized.includes('continuous assessment') ||
+    normalized.includes('(ca)')
+  ) {
+    const caRate = rates.continuousAssessment ?? 25;
+    return { marking: caRate, secondMarking: caRate, unit: 'student' };
+  }
+  if (normalized.includes('first & qualifying')) {
+    return { marking: 80, secondMarking: 80, unit: 'script' };
+  }
+  if (
+    normalized.includes('comprehensive design project') ||
+    normalized.includes('fyp')
+  ) {
+    const fypRate = rates.undergradDissertation ?? 600;
+    return { marking: fypRate, secondMarking: fypRate, unit: 'report' };
+  }
+  if (normalized.includes('postgraduate')) {
+    return { marking: 30, secondMarking: 30, unit: 'script' };
+  }
+  return {
+    marking: rates.marking,
+    secondMarking: rates.secondMarking,
+    unit: 'script',
   };
 }
 export interface PaperEstimate {
@@ -85,6 +159,7 @@ export function estimatePaperBreakdown(
     return null;
   // Match the inspected service: round each fee line before summing.
   const round = (value: number) => Number(value.toFixed(2));
+  const rowRates = effectiveMarkingRates(paper.examType, rates);
   const amounts = counts.map((value, index) =>
     round(
       Number(value) *
@@ -92,8 +167,8 @@ export function estimatePaperBreakdown(
           rates.setting,
           rates.moderation,
           rates.translation,
-          rates.marking,
-          rates.secondMarking,
+          rowRates.marking,
+          rowRates.secondMarking,
         ][index]!,
     ),
   );
