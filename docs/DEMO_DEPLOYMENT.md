@@ -4,15 +4,20 @@ This deployment runs the existing frontend and NestJS API with PostgreSQL on one
 
 ## AWS and GHCR prerequisites
 
-- Create an Ubuntu EC2 instance in `ap-southeast-1` and install Docker Engine with the Compose plugin.
-- Point the `utaas.work` DNS A record at the instance's public IP. Allow inbound TCP 80 and 443 in its security group; restrict SSH to administrator IPs.
-- Push the desired `dev` commit. The Docker publish workflow builds both images and publishes the `dev` and commit-SHA tags to GHCR.
+- Create an Ubuntu instance in AWS Lightsail in `ap-southeast-1` and install Docker Engine with the Compose plugin.
+- Attach a static IP to the Lightsail instance and point the `utaas.work` DNS A record at it. Allow inbound TCP 80 and 443 in the Lightsail instance firewall; restrict SSH access to administrator IPs.
+- When the Docker publish workflow runs for `main` (on matching backend, frontend, or workflow changes, or by manual dispatch), it publishes both images with the `main`, `main-<commit-sha>`, and `latest` tags to GHCR. This Compose file uses the `main` tags.
 - The workflow uses the built-in `GITHUB_TOKEN` with `packages: write`; ensure GitHub Actions is enabled and repository/organization policy permits that token to publish packages. No custom publishing secret is required.
 - If the GHCR packages are private, authenticate Docker on the server with a GitHub token that has `read:packages`. Supply it interactively with `docker login ghcr.io --username <github-user> --password-stdin`; do not put the token in this guide or shell history. Public packages need no login.
 
 ## Configure and start
 
-Clone the repository on the server, check out `dev`, and create a local `.env` beside `docker-compose.demo.yml`. Do not commit or share this file; restrict its permissions (for example, `chmod 600 .env`).
+Clone the repository on the server on the `main` branch, and create a local `.env` beside `docker-compose.demo.yml`. Do not commit or share this file; restrict its permissions (for example, `chmod 600 .env`).
+
+```sh
+git clone --branch main --single-branch https://github.com/jayasahan/UTAAS.git
+cd UTAAS
+```
 
 Required deployment values:
 
@@ -68,7 +73,7 @@ Existing production user records are not updated by this seed operation. Disabli
 
 ## Update, restart, and stop
 
-After a newer `dev` workflow run publishes images:
+After a newer `main` workflow run publishes images:
 
 ```sh
 docker compose -f docker-compose.demo.yml pull backend frontend
