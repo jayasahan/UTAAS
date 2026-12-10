@@ -22,7 +22,7 @@ services:
       start_period: 10s
 
   backend:
-    image: ghcr.io/jayasahan/utaas-backend:dev
+    image: ghcr.io/jayasahan/utaas-backend:main
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -57,7 +57,7 @@ services:
       start_period: 90s
 
   frontend:
-    image: ghcr.io/jayasahan/utaas-frontend:dev
+    image: ghcr.io/jayasahan/utaas-frontend:main
     restart: unless-stopped
     healthcheck:
       test: ['CMD-SHELL', 'wget -q --spider http://127.0.0.1/ || exit 1']
