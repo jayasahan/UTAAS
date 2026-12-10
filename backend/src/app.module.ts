@@ -16,17 +16,35 @@ import { AdminModule } from './modules/admin/admin.module';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        host: config.get<string>('DB_HOST', 'localhost'),
-        port: config.get<number>('DB_PORT', 5432),
-        username: config.get<string>('DB_USERNAME', 'utaas_user'),
-        password: config.get<string>('DB_PASSWORD', 'utaas_secure_password'),
-        database: config.get<string>('DB_DATABASE', 'utaas_db'),
-        autoLoadEntities: true,
-        synchronize: config.get<string>('NODE_ENV') !== 'production',
-        logging: config.get<string>('NODE_ENV') === 'development',
-      }),
+      useFactory: (config: ConfigService) => {
+        const databaseUrl = config.get<string>('DATABASE_URL');
+        const isProd = config.get<string>('NODE_ENV') === 'production';
+        const synchronize =
+          config.get<string>('DB_SYNCHRONIZE') === 'true' || !isProd;
+        const sslEnabled =
+          config.get<string>('DB_SSL') === 'true' ||
+          Boolean(databaseUrl && isProd);
+
+        return {
+          type: 'postgres',
+          ...(databaseUrl
+            ? {
+                url: databaseUrl,
+                ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
+              }
+            : {
+                host: config.get<string>('DB_HOST', 'localhost'),
+                port: config.get<number>('DB_PORT', 5432),
+                username: config.get<string>('DB_USERNAME', 'utaas_user'),
+                password: config.get<string>('DB_PASSWORD', 'utaas_secure_password'),
+                database: config.get<string>('DB_DATABASE', 'utaas_db'),
+                ...(sslEnabled ? { ssl: { rejectUnauthorized: false } } : {}),
+              }),
+          autoLoadEntities: true,
+          synchronize,
+          logging: config.get<string>('NODE_ENV') === 'development',
+        };
+      },
     }),
     DatabaseModule,
     HealthModule,
