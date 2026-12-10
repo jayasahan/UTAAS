@@ -159,10 +159,10 @@ export class ExamPaperStructureService {
     const registeredStructures: ExamPaperStructure[] = [];
 
     const academicYear = metadata?.academicYear?.trim();
-    const semester = metadata?.semester?.trim();
+    const defaultSemester = metadata?.semester?.trim() || '';
     const examType = metadata?.examType?.trim();
 
-    if (!academicYear || !semester || !examType) {
+    if (!academicYear || !examType) {
       return registeredStructures;
     }
 
@@ -173,6 +173,7 @@ export class ExamPaperStructureService {
           {
             title: metadata.courseTitle || metadata.courseCode,
             courseCode: metadata.courseCode,
+            semester: defaultSemester,
             durationHours: 3,
             settingCount: 1,
           },
@@ -181,13 +182,14 @@ export class ExamPaperStructureService {
     for (const row of rowsToProcess) {
       const rawCode = row.courseCode || metadata.courseCode || '';
       const courseCode = this.extractCourseCode(rawCode, row.title);
-      if (!courseCode) continue;
+      const rowSemester = (row.semester || defaultSemester).trim();
+      if (!courseCode || !rowSemester) continue;
 
       let structure = await this.paperStructureRepo.findOne({
         where: {
           courseCode,
           academicYear,
-          semester,
+          semester: rowSemester,
           examType,
         },
       });
@@ -197,7 +199,7 @@ export class ExamPaperStructureService {
         structure = await this.registerFirstExaminerStructure(
           applicant,
           courseCode,
-          metadata,
+          { ...metadata, semester: rowSemester },
           row,
         );
       } else {
@@ -742,7 +744,7 @@ export class ExamPaperStructureService {
 
     const newStructure = this.paperStructureRepo.create({
       courseCode,
-      courseTitle: metadata?.courseTitle || row.title || courseCode,
+      courseTitle: row.courseTitle || row.title || metadata?.courseTitle || courseCode,
       academicYear: metadata.academicYear.trim(),
       semester: metadata.semester.trim(),
       examType: metadata.examType.trim(),
@@ -881,7 +883,6 @@ export class ExamPaperStructureService {
         excludedStatuses: [RequestStatus.DRAFT, RequestStatus.REJECTED],
       })
       .andWhere("req.formData->'metadata'->>'academicYear' = :academicYear", { academicYear })
-      .andWhere("req.formData->'metadata'->>'semester' = :semester", { semester })
       .andWhere("req.formData->'metadata'->>'examType' = :examType", { examType });
 
     if (excludeApplicantId) {
@@ -893,14 +894,25 @@ export class ExamPaperStructureService {
 
     const requests = await qb.getMany();
 
-    // Filter requests that reference this specific course code in metadata or in paper rows
+    // Filter requests that reference this specific course code and semester in paper rows or metadata
     return requests.filter((r) => {
+      const metaSem = (r.formData?.metadata?.semester || '').trim();
+      const papers = r.formData?.papers || [];
+      if (papers.length > 0) {
+        const matchedRow = papers.some((p: any) => {
+          if (this.extractCourseCode(p.courseCode, p.title) !== courseCode) {
+            return false;
+          }
+          const rowSem = (p.semester || metaSem).trim();
+          return !rowSem || rowSem === semester;
+        });
+        if (matchedRow) return true;
+      }
       const metaCode = r.formData?.metadata?.courseCode;
       if (metaCode && metaCode.trim().toUpperCase() === courseCode) {
-        return true;
+        return !metaSem || metaSem === semester;
       }
-      const papers = r.formData?.papers || [];
-      return papers.some((p: any) => this.extractCourseCode(p.courseCode, p.title) === courseCode);
+      return false;
     });
   }
 

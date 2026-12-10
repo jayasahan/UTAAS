@@ -1,5 +1,5 @@
 import { record, text } from '../../auth/contracts';
-import type { ClaimForm, FieldError } from './model';
+import { extractCourseCode, type ClaimForm, type FieldError } from './model';
 
 export interface PaperDurationOption {
   label: string;
@@ -64,31 +64,151 @@ export const DEFAULT_DESIGNATIONS = [
 ];
 
 export const DEFAULT_DEPARTMENTS: DepartmentOption[] = [
-  { code: 'CEE', name: 'Department of Civil and Environmental Engineering', label: 'CEE — Department of Civil and Environmental Engineering' },
-  { code: 'EIE', name: 'Department of Electrical and Information Engineering', label: 'EIE — Department of Electrical and Information Engineering' },
-  { code: 'MME', name: 'Department of Mechanical and Manufacturing Engineering', label: 'MME — Department of Mechanical and Manufacturing Engineering' },
-  { code: 'MENA', name: 'Department of Marine Engineering and Naval Architecture', label: 'MENA — Department of Marine Engineering and Naval Architecture' },
-  { code: 'IS', name: 'Department of Interdisciplinary Studies', label: 'IS — Department of Interdisciplinary Studies' },
+  {
+    code: 'CEE',
+    name: 'Department of Civil and Environmental Engineering',
+    label: 'CEE — Department of Civil and Environmental Engineering',
+  },
+  {
+    code: 'EIE',
+    name: 'Department of Electrical and Information Engineering',
+    label: 'EIE — Department of Electrical and Information Engineering',
+  },
+  {
+    code: 'MME',
+    name: 'Department of Mechanical and Manufacturing Engineering',
+    label: 'MME — Department of Mechanical and Manufacturing Engineering',
+  },
+  {
+    code: 'MENA',
+    name: 'Department of Marine Engineering and Naval Architecture',
+    label: 'MENA — Department of Marine Engineering and Naval Architecture',
+  },
+  {
+    code: 'IS',
+    name: 'Department of Interdisciplinary Studies',
+    label: 'IS — Department of Interdisciplinary Studies',
+  },
 ];
 
 export const DEFAULT_STAFF_MEMBERS: StaffDirectoryOption[] = [
-  { staffId: 'ENG/AC/0101', fullName: 'Dr. Hansana H.A.J.', email: 'lecturer@eng.ruh.ac.lk', designation: 'Senior Lecturer (Grade II)', departmentCode: 'EIE', departmentName: 'Department of Electrical and Information Engineering' },
-  { staffId: 'ENG/AC/0102', fullName: 'Prof. K.U. Herath', email: 'hod.computer@eng.ruh.ac.lk', designation: 'Professor', departmentCode: 'EIE', departmentName: 'Department of Electrical and Information Engineering' },
-  { staffId: 'ENG/AC/0201', fullName: 'Prof. D.M. Silva', email: 'hod.civil@eng.ruh.ac.lk', designation: 'Professor', departmentCode: 'CEE', departmentName: 'Department of Civil and Environmental Engineering' },
-  { staffId: 'ENG/AC/0301', fullName: 'Dr. P.S. Ranawaka', email: 'dean@eng.ruh.ac.lk', designation: 'Associate Professor', departmentCode: 'MME', departmentName: 'Department of Mechanical and Manufacturing Engineering' },
-  { staffId: 'ENG/AC/0401', fullName: 'Dr. T.M. Jayawardena', email: 'mena.staff@eng.ruh.ac.lk', designation: 'Senior Lecturer (Grade I)', departmentCode: 'MENA', departmentName: 'Department of Marine Engineering and Naval Architecture' },
-  { staffId: 'ENG/AC/0501', fullName: 'Dr. N.K. Wickramasinghe', email: 'is.staff@eng.ruh.ac.lk', designation: 'Senior Lecturer (Grade I)', departmentCode: 'IS', departmentName: 'Department of Interdisciplinary Studies' },
-  { staffId: 'ENG/AC/0103', fullName: 'Dr. S.B. Wijekoon', email: 'wijekoon@eng.ruh.ac.lk', designation: 'Lecturer (Probationary)', departmentCode: 'EIE', departmentName: 'Department of Electrical and Information Engineering' },
-  { staffId: 'ENG/AC/0202', fullName: 'Dr. R.M. Pathirana', email: 'pathirana@eng.ruh.ac.lk', designation: 'Senior Lecturer (Grade II)', departmentCode: 'CEE', departmentName: 'Department of Civil and Environmental Engineering' },
+  {
+    staffId: 'ENG/AC/0101',
+    fullName: 'Dr. Hansana H.A.J.',
+    email: 'lecturer@eng.ruh.ac.lk',
+    designation: 'Senior Lecturer (Grade II)',
+    departmentCode: 'EIE',
+    departmentName: 'Department of Electrical and Information Engineering',
+  },
+  {
+    staffId: 'ENG/AC/0102',
+    fullName: 'Prof. K.U. Herath',
+    email: 'hod.computer@eng.ruh.ac.lk',
+    designation: 'Professor',
+    departmentCode: 'EIE',
+    departmentName: 'Department of Electrical and Information Engineering',
+  },
+  {
+    staffId: 'ENG/AC/0201',
+    fullName: 'Prof. D.M. Silva',
+    email: 'hod.civil@eng.ruh.ac.lk',
+    designation: 'Professor',
+    departmentCode: 'CEE',
+    departmentName: 'Department of Civil and Environmental Engineering',
+  },
+  {
+    staffId: 'ENG/AC/0301',
+    fullName: 'Dr. P.S. Ranawaka',
+    email: 'dean@eng.ruh.ac.lk',
+    designation: 'Associate Professor',
+    departmentCode: 'MME',
+    departmentName: 'Department of Mechanical and Manufacturing Engineering',
+  },
+  {
+    staffId: 'ENG/AC/0401',
+    fullName: 'Dr. T.M. Jayawardena',
+    email: 'mena.staff@eng.ruh.ac.lk',
+    designation: 'Senior Lecturer (Grade I)',
+    departmentCode: 'MENA',
+    departmentName: 'Department of Marine Engineering and Naval Architecture',
+  },
+  {
+    staffId: 'ENG/AC/0501',
+    fullName: 'Dr. N.K. Wickramasinghe',
+    email: 'is.staff@eng.ruh.ac.lk',
+    designation: 'Senior Lecturer (Grade I)',
+    departmentCode: 'IS',
+    departmentName: 'Department of Interdisciplinary Studies',
+  },
+  {
+    staffId: 'ENG/AC/0103',
+    fullName: 'Dr. S.B. Wijekoon',
+    email: 'wijekoon@eng.ruh.ac.lk',
+    designation: 'Lecturer (Probationary)',
+    departmentCode: 'EIE',
+    departmentName: 'Department of Electrical and Information Engineering',
+  },
+  {
+    staffId: 'ENG/AC/0202',
+    fullName: 'Dr. R.M. Pathirana',
+    email: 'pathirana@eng.ruh.ac.lk',
+    designation: 'Senior Lecturer (Grade II)',
+    departmentCode: 'CEE',
+    departmentName: 'Department of Civil and Environmental Engineering',
+  },
 ];
 
 export const DEFAULT_QUANTITY_PRESETS: QuantityPresets = {
   paperSetting: ['0', '1', '2', '3', '4', '5'],
   paperModeration: ['0', '1', '2', '3', '4'],
   paperTranslation: ['0', '1', '2', '3'],
-  scriptsMarked: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200'],
-  secondMarking: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200'],
-  assessmentCandidates: ['0', '10', '20', '30', '40', '50', '60', '75', '80', '100', '120', '150', '200', '250', '300'],
+  scriptsMarked: [
+    '0',
+    '10',
+    '20',
+    '30',
+    '40',
+    '50',
+    '60',
+    '75',
+    '80',
+    '100',
+    '120',
+    '150',
+    '200',
+  ],
+  secondMarking: [
+    '0',
+    '10',
+    '20',
+    '30',
+    '40',
+    '50',
+    '60',
+    '75',
+    '80',
+    '100',
+    '120',
+    '150',
+    '200',
+  ],
+  assessmentCandidates: [
+    '0',
+    '10',
+    '20',
+    '30',
+    '40',
+    '50',
+    '60',
+    '75',
+    '80',
+    '100',
+    '120',
+    '150',
+    '200',
+    '250',
+    '300',
+  ],
   essayQuestions: ['0', '1', '2', '3', '4', '5', '6', '8', '10'],
   mcqQuestions: ['0', '10', '15', '20', '25', '30', '40', '50', '60'],
 };
@@ -280,8 +400,46 @@ export function decodeAcademicOptions(value: unknown): AcademicOptions {
 export interface AcademicChoices {
   status: 'loading' | 'ready' | 'error' | 'unavailable';
   data: AcademicOptions | null;
+  allCourses?: CourseModuleOption[];
+  coursesUnverified?: boolean;
   courses: CourseModuleOption[];
   courseMessage: string;
+}
+
+export function coursesForSemester(
+  allCourses: readonly CourseModuleOption[],
+  semester: string,
+  options: {
+    status: AcademicChoices['status'];
+    coursesUnverified?: boolean;
+    fallbackCourseMessage?: string;
+  },
+): { courses: CourseModuleOption[]; courseMessage: string } {
+  const semNum = semesterNumber(semester);
+  if (semNum === null) {
+    return {
+      courses: [],
+      courseMessage: 'Select a semester before choosing a course.',
+    };
+  }
+  if (options.coursesUnverified) {
+    return {
+      courses: [],
+      courseMessage:
+        options.fallbackCourseMessage ||
+        'Course choices could not be verified for your department and semester. Retry or contact your administrator.',
+    };
+  }
+  const filtered = allCourses.filter((course) => course.semester === semNum);
+  if (options.status === 'ready' && filtered.length === 0) {
+    return {
+      courses: [],
+      courseMessage:
+        options.fallbackCourseMessage ||
+        'No courses are available for your department and semester.',
+    };
+  }
+  return { courses: filtered, courseMessage: '' };
 }
 
 /** Saving partial drafts remains possible; advancing/submitting needs current choices. */
@@ -303,7 +461,6 @@ export function validateAcademicChoices(
     errors.push({ field, message, step: 1 });
   const fields = {
     academicYear: choices.data.academicYears,
-    semester: choices.data.semesters,
     degreeProgramme: choices.data.degreeProgrammes,
     examType: choices.data.examTypes,
     examinerRole: choices.data.examinerRoles,
@@ -314,23 +471,52 @@ export function validateAcademicChoices(
   ][])
     if (form.academic[field].trim() && !options.includes(form.academic[field]))
       add(field, 'Choose a value from the current academic choices.');
-  const course = choices.courses.find(
-    (entry) => entry.code === form.academic.courseCode,
-  );
-  if (choices.courseMessage && form.academic.courseCode.trim())
-    add('courseCode', choices.courseMessage);
-  else if (form.academic.courseCode.trim() && !course)
-    add(
-      'courseCode',
-      'Choose a course available for your department and semester.',
-    );
-  if (
-    course &&
-    form.academic.courseTitle.trim() &&
-    form.academic.courseTitle !== course.title
-  )
-    add('courseTitle', 'Select the course again to use its current title.');
-  for (const paper of form.papers)
+  const availableCourses = choices.allCourses ?? choices.courses;
+  const unverified = choices.coursesUnverified ?? !choices.data.coursesVerified;
+  for (const paper of form.papers) {
+    const rowSem = paper.semester.trim();
+    if (rowSem && !choices.data.semesters.includes(rowSem))
+      add(
+        `${paper.id}-semester`,
+        'Choose a semester from the current academic choices.',
+      );
+    const rowCode = (
+      paper.courseCode.trim() || extractCourseCode(paper.title)
+    ).toUpperCase();
+    if (rowCode) {
+      const semNum = semesterNumber(rowSem || form.academic.semester);
+      const { courses: semesterCourses, courseMessage } =
+        semNum !== null
+          ? coursesForSemester(
+              availableCourses,
+              rowSem || form.academic.semester,
+              {
+                status: choices.status,
+                coursesUnverified: unverified,
+                fallbackCourseMessage: choices.courseMessage,
+              },
+            )
+          : {
+              courses: choices.courses,
+              courseMessage:
+                choices.courseMessage ||
+                'Select a semester before choosing a course.',
+            };
+      const course = semesterCourses.find(
+        (entry) => entry.code.toUpperCase() === rowCode,
+      );
+      if (courseMessage) add(`${paper.id}-title`, courseMessage);
+      else if (!course)
+        add(
+          `${paper.id}-title`,
+          'Choose a course available for your department and semester.',
+        );
+      else if (paper.courseTitle.trim() && paper.courseTitle !== course.title)
+        add(
+          `${paper.id}-title`,
+          'Select the course again to use its current title.',
+        );
+    }
     if (
       /^\d+(?:\.\d+)?$/.test(paper.durationHours) &&
       Number(paper.durationHours) > 0 &&
@@ -342,5 +528,6 @@ export function validateAcademicChoices(
         `${paper.id}-durationHours`,
         'Choose an examination duration from the current choices.',
       );
+  }
   return errors;
 }

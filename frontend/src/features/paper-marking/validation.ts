@@ -64,14 +64,25 @@ export function validateStep(
     }
     if (form.papers.length === 0) add('paper-table', 'Add at least one paper.');
     form.papers.forEach((paper, index) => {
+      if (!paper.semester.trim())
+        add(
+          `${paper.id}-semester`,
+          `Paper ${index + 1}: semester is required.`,
+        );
       if (!paper.title.trim())
         add(`${paper.id}-title`, `Paper ${index + 1}: title is required.`);
-      if (paper.essayQuestionCount.trim() !== '' && !isQuantity(paper.essayQuestionCount, true))
+      if (
+        paper.essayQuestionCount.trim() !== '' &&
+        !isQuantity(paper.essayQuestionCount, true)
+      )
         add(
           `${paper.id}-essayQuestionCount`,
           `Paper ${index + 1}: essay question count must be a non-negative whole number.`,
         );
-      if (paper.mcqQuestionCount.trim() !== '' && !isQuantity(paper.mcqQuestionCount, true))
+      if (
+        paper.mcqQuestionCount.trim() !== '' &&
+        !isQuantity(paper.mcqQuestionCount, true)
+      )
         add(
           `${paper.id}-mcqQuestionCount`,
           `Paper ${index + 1}: MCQ question count must be a non-negative whole number.`,

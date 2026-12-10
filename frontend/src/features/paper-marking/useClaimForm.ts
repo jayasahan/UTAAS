@@ -1,6 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
 import type { StaffProfile } from '../../auth/contracts';
-import { createForm, createPaper } from './model';
+import {
+  createForm,
+  createPaper,
+  extractCourseCode,
+  formatPaperCourseLabel,
+} from './model';
 import type {
   AcademicInformation,
   DocumentCategory,
@@ -68,6 +73,27 @@ export function useClaimForm() {
           ...(clearsCourse ? { courseCode: '', courseTitle: '' } : {}),
           [key]: value,
         },
+        ...(clearsCourse
+          ? {
+              papers: old.papers.map((row) => {
+                if (!row.courseCode) return row;
+                const autoLabel = formatPaperCourseLabel(
+                  row.courseCode,
+                  row.courseTitle,
+                );
+                const clearTitle =
+                  row.title === autoLabel ||
+                  row.title === row.courseCode ||
+                  row.title === row.courseTitle;
+                return {
+                  ...row,
+                  courseCode: '',
+                  courseTitle: '',
+                  ...(clearTitle ? { title: '' } : {}),
+                };
+              }),
+            }
+          : {}),
       };
     });
     changed();
@@ -88,6 +114,53 @@ export function useClaimForm() {
     },
     [],
   );
+  const clearPaperCourses = useCallback(() => {
+    setForm((old) => ({
+      ...old,
+      declaration: false,
+      academic: { ...old.academic, courseCode: '', courseTitle: '' },
+      papers: old.papers.map((row) => {
+        if (!row.courseCode) return row;
+        const autoLabel = formatPaperCourseLabel(
+          row.courseCode,
+          row.courseTitle,
+        );
+        const clearTitle =
+          row.title === autoLabel ||
+          row.title === row.courseCode ||
+          row.title === row.courseTitle;
+        return {
+          ...row,
+          courseCode: '',
+          courseTitle: '',
+          ...(clearTitle ? { title: '' } : {}),
+        };
+      }),
+    }));
+    setErrors([]);
+  }, []);
+  const selectPaperCourse = useCallback(
+    (id: string, courseCode: string, courseTitle: string) => {
+      const code = courseCode.trim();
+      const title = courseTitle.trim();
+      setForm((old) => ({
+        ...old,
+        declaration: false,
+        papers: old.papers.map((row) =>
+          row.id === id
+            ? {
+                ...row,
+                courseCode: code,
+                courseTitle: title,
+                title: formatPaperCourseLabel(code, title),
+              }
+            : row,
+        ),
+      }));
+      setErrors([]);
+    },
+    [],
+  );
   function updatePaper(id: string, key: EditablePaperField, value: string) {
     const current = form.papers.find((row) => row.id === id);
     if (key === 'assessmentUnit') {
@@ -102,15 +175,43 @@ export function useClaimForm() {
     setForm((old) => ({
       ...old,
       declaration: false,
-      papers: old.papers.map((row) =>
-        row.id === id
-          ? {
-              ...row,
-              [key]: value,
-              ...(key === 'assessmentUnit' ? { assessmentQuantity: '' } : {}),
-            }
-          : row,
-      ),
+      papers: old.papers.map((row) => {
+        if (row.id !== id) return row;
+        if (key === 'semester') {
+          if (row.semester === value) return row;
+          const autoLabel = formatPaperCourseLabel(
+            row.courseCode,
+            row.courseTitle,
+          );
+          const clearTitle =
+            Boolean(row.courseCode) &&
+            (row.title === autoLabel ||
+              row.title === row.courseCode ||
+              row.title === row.courseTitle);
+          return {
+            ...row,
+            semester: value,
+            courseCode: '',
+            courseTitle: '',
+            ...(clearTitle ? { title: '' } : {}),
+          };
+        }
+        if (key === 'title') {
+          const extracted = extractCourseCode(value);
+          return {
+            ...row,
+            title: value,
+            courseCode: extracted,
+            courseTitle:
+              extracted && extracted === row.courseCode ? row.courseTitle : '',
+          };
+        }
+        return {
+          ...row,
+          [key]: value,
+          ...(key === 'assessmentUnit' ? { assessmentQuantity: '' } : {}),
+        };
+      }),
     }));
     changed();
   }
@@ -256,6 +357,8 @@ export function useClaimForm() {
     updatePersonal,
     updateAcademic,
     selectCourse,
+    clearPaperCourses,
+    selectPaperCourse,
     updatePaper,
     updatePaperShare,
     addPaper,

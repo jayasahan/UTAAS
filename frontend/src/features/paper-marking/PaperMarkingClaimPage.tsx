@@ -40,9 +40,13 @@ import {
   toCorrectionPayload,
   verifyCorrectionResponse,
 } from '../corrections/correctionPersistence';
-import { usePaperStructure } from './structure/usePaperStructure';
+import { usePaperStructures } from './structure/usePaperStructure';
 import { PaperStructurePanel } from './structure/PaperStructurePanel';
-import { settingAvailability, settingQuotaErrors } from './structure/quotas';
+import {
+  rowCourseCode,
+  rowSemester,
+  settingQuotaErrorsByCourse,
+} from './structure/quotas';
 
 function apiFailureMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError)
@@ -133,11 +137,8 @@ export function PaperMarkingClaimPage() {
   const loadedDraft = useRef('');
   const { applyProfile, restore } = claim;
   const loadedProfile = integration.profile.data;
-  const academicChoices = useAcademicOptions(
-    loadedProfile,
-    claim.form.academic.semester,
-  );
-  const { selectCourse } = claim;
+  const academicChoices = useAcademicOptions(loadedProfile);
+  const { clearPaperCourses } = claim;
   const departmentScope = loadedProfile
     ? JSON.stringify([
         loadedProfile.id,
@@ -152,24 +153,42 @@ export function PaperMarkingClaimPage() {
       previousDepartment.current !== null &&
       previousDepartment.current !== departmentScope
     )
-      selectCourse('', '');
+      clearPaperCourses();
     previousDepartment.current = departmentScope;
-  }, [departmentScope, selectCourse]);
+  }, [departmentScope, clearPaperCourses]);
   const hasSession = Boolean(integration.session.client);
   const lecturerSession =
     hasSession && integration.profile.data?.role === 'LECTURER';
-  const paperStructure = usePaperStructure(
+  const paperStructureTargets = claim.form.papers
+    .map((row) => ({
+      courseCode: rowCourseCode(row, claim.form.academic.courseCode),
+      semester: rowSemester(row, claim.form.academic.semester),
+    }))
+    .filter((target) => Boolean(target.courseCode && target.semester));
+  const paperStructures = usePaperStructures(
     lecturerSession ? integration.session.client : null,
     claim.form.academic,
+    paperStructureTargets.length > 0
+      ? paperStructureTargets
+      : claim.form.academic.courseCode && claim.form.academic.semester
+        ? [
+            {
+              courseCode: claim.form.academic.courseCode,
+              semester: claim.form.academic.semester,
+            },
+          ]
+        : [],
   );
-  const quotaErrors = settingQuotaErrors(
+  const structureDataByCourse = Object.fromEntries(
+    paperStructures.entries.map(({ key, resource }) => [key, resource.data]),
+  );
+  const quotaErrors = settingQuotaErrorsByCourse(
     claim.form.papers,
-    paperStructure.data,
+    structureDataByCourse,
     loadedProfile?.id,
+    claim.form.academic.courseCode,
+    claim.form.academic.semester,
   );
-  const settingUnavailable =
-    settingAvailability(paperStructure.data, loadedProfile?.id)
-      ?.wholePaperAvailable === false;
   const verifiedRates = verifiedRatesFromCircular(integration.circular.data);
   const correctionContext = correction.status === 'ready' ? correction : null;
   const currentDocuments = correctionContext
@@ -386,7 +405,7 @@ export function PaperMarkingClaimPage() {
     } catch (error) {
       setDraftError(apiFailureMessage(error, 'Draft could not be saved.'));
     } finally {
-      paperStructure.refresh();
+      paperStructures.refresh();
       setDraftBusy(false);
     }
   }
@@ -490,7 +509,7 @@ export function PaperMarkingClaimPage() {
         ),
       );
     } finally {
-      paperStructure.refresh();
+      paperStructures.refresh();
       submitLock.current = false;
       setSubmitBusy(false);
     }
@@ -601,7 +620,7 @@ export function PaperMarkingClaimPage() {
       );
       setResubmitDialogOpen(false);
     } finally {
-      paperStructure.refresh();
+      paperStructures.refresh();
       resubmitLock.current = false;
       setSubmitBusy(false);
     }
@@ -932,36 +951,45 @@ export function PaperMarkingClaimPage() {
                 value={claim.form.academic}
                 errors={claim.errors}
                 onChange={claim.updateAcademic}
-                onCourseChange={claim.selectCourse}
                 choices={academicChoices}
               />
-              <PaperStructurePanel
-                resource={paperStructure}
-                onRefresh={paperStructure.refresh}
-                examinerId={loadedProfile?.id}
-              />
+              {paperStructures.entries.length > 0 ? (
+                <div className="space-y-4">
+                  {paperStructures.entries.map(({ key, resource }) => (
+                    <PaperStructurePanel
+                      key={key}
+                      resource={resource}
+                      onRefresh={paperStructures.refresh}
+                      examinerId={loadedProfile?.id}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <PaperStructurePanel
+                  resource={paperStructures.idleResource}
+                  onRefresh={paperStructures.refresh}
+                  examinerId={loadedProfile?.id}
+                />
+              )}
               <PaymentTable
                 papers={claim.form.papers}
+                semesters={academicChoices.data?.semesters ?? []}
+                semestersReady={academicChoices.status === 'ready'}
+                allCourses={academicChoices.allCourses}
+                courses={academicChoices.courses}
+                courseMessage={academicChoices.courseMessage}
+                coursesLoading={academicChoices.status === 'loading'}
+                coursesUnverified={academicChoices.coursesUnverified}
                 durations={academicChoices.data?.paperDurations ?? []}
                 durationsReady={academicChoices.status === 'ready'}
-                settingUnavailable={settingUnavailable}
-                totalQuestions={
-                  paperStructure.data?.exists
-                    ? paperStructure.data.paperStructure.totalQuestions
-                    : undefined
-                }
+                structureByCourse={structureDataByCourse}
+                examinerId={loadedProfile?.id}
+                fallbackCourseCode={claim.form.academic.courseCode}
+                fallbackSemester={claim.form.academic.semester}
+                onSelectCourse={claim.selectPaperCourse}
                 onShareChange={claim.updatePaperShare}
                 quantityPresets={academicChoices.data?.quantityPresets}
                 paperTypes={academicChoices.data?.paperTypes}
-                structureExists={Boolean(paperStructure.data?.exists)}
-                registeredPaperType={
-                  paperStructure.data?.exists
-                    ? (paperStructure.data.paperStructure.paperType as
-                        | 'ESSAY'
-                        | 'MCQ'
-                        | 'COMBINED')
-                    : undefined
-                }
                 {...(verifiedRates ? { rates: verifiedRates } : {})}
                 errors={[...claim.errors, ...claim.quantityErrors]}
                 onChange={claim.updatePaper}
@@ -1006,11 +1034,24 @@ export function PaperMarkingClaimPage() {
           )}
           {claim.step === 3 && (
             <>
-              <PaperStructurePanel
-                resource={paperStructure}
-                onRefresh={paperStructure.refresh}
-                examinerId={loadedProfile?.id}
-              />
+              {paperStructures.entries.length > 0 ? (
+                <div className="space-y-4">
+                  {paperStructures.entries.map(({ key, resource }) => (
+                    <PaperStructurePanel
+                      key={key}
+                      resource={resource}
+                      onRefresh={paperStructures.refresh}
+                      examinerId={loadedProfile?.id}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <PaperStructurePanel
+                  resource={paperStructures.idleResource}
+                  onRefresh={paperStructures.refresh}
+                  examinerId={loadedProfile?.id}
+                />
+              )}
               <ReviewStep
                 form={claim.form}
                 {...(verifiedRates ? { rates: verifiedRates } : {})}

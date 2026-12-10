@@ -39,6 +39,7 @@ const dropdownResponse = {
       departmentName: 'Department of Electrical and Information Engineering',
     },
   ],
+  financialYears: ['2026', '2025', '2024'],
   expenseCategories: ['Travel & Subsistence', 'Laboratory & Consumables'],
   documentCategories: [
     { value: 'RECEIPT', label: 'Official Payment Receipt' },
@@ -161,6 +162,32 @@ describe('GeneralReimbursementClaimPage', () => {
       screen.getByRole('button', { name: 'Next: Claim details' }),
     );
 
+    // Step 2 must block advancing until voucher details are completed
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Enter the financial year.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Supporting documents' }),
+    ).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Financial year/), '2026');
+    await user.type(
+      screen.getByLabelText(/^Programme/),
+      '02 — Academic & Teaching',
+    );
+    await user.type(
+      screen.getByLabelText(/^Expenditure item/),
+      '1201 — Laboratory Consumables',
+    );
+    await user.type(
+      screen.getByLabelText(/^Project/),
+      'Faculty of Engineering',
+    );
+    expect(screen.queryByLabelText(/^Payable to/)).not.toBeInTheDocument();
+    await user.type(
+      screen.getByLabelText(/^Description/),
+      'Reimbursement for approved lab consumables purchase',
+    );
+
     await user.type(
       screen.getByLabelText('Date for expense entry 1'),
       '2026-11-15',
@@ -206,6 +233,13 @@ describe('GeneralReimbursementClaimPage', () => {
     ).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('02 — Academic & Teaching')).toBeInTheDocument();
+    expect(
+      screen.getByText('1201 — Laboratory Consumables'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Reimbursement for approved lab consumables purchase'),
+    ).toBeInTheDocument();
     await user.click(
       screen.getByLabelText(/I declare that the information provided/),
     );
@@ -224,6 +258,13 @@ describe('GeneralReimbursementClaimPage', () => {
     expect(String(submitCall?.[0])).toContain(`draftId=${draftId}`);
     const body = JSON.parse(String(submitCall?.[1]?.body)) as {
       personal?: { referenceTitle?: string };
+      voucherDetails?: {
+        financialYear?: string;
+        programme?: string;
+        expenditureItem?: string;
+        project?: string;
+        description?: string;
+      };
       expenses: Array<{
         description: string;
         amount: number;
@@ -233,6 +274,13 @@ describe('GeneralReimbursementClaimPage', () => {
       declaration: boolean;
     };
     expect(body.personal?.referenceTitle).toBe('Lab Consumables Nov 2026');
+    expect(body.voucherDetails).toEqual({
+      financialYear: '2026',
+      programme: '02 — Academic & Teaching',
+      expenditureItem: '1201 — Laboratory Consumables',
+      project: 'Faculty of Engineering',
+      description: 'Reimbursement for approved lab consumables purchase',
+    });
     expect(body.declaration).toBe(true);
     expect(body.expenses).toEqual([
       expect.objectContaining({
@@ -245,6 +293,7 @@ describe('GeneralReimbursementClaimPage', () => {
   });
 
   it('resumes a saved general reimbursement draft from ?draftId', async () => {
+    const user = userEvent.setup();
     const fetcher = vi.fn((input: string | URL | Request) => {
       const url = String(input);
       if (url.endsWith('/auth/me')) return Promise.resolve(ok(lecturerProfile));
@@ -265,6 +314,13 @@ describe('GeneralReimbursementClaimPage', () => {
                 designation: 'Professor',
                 department: 'EIE',
                 staffId: 'ENG/AC/0101',
+              },
+              voucherDetails: {
+                financialYear: '2026',
+                programme: '01 — Administration',
+                expenditureItem: '1101 — Travelling',
+                project: 'Faculty Development',
+                description: 'Conference travel reimbursement',
               },
               expenses: [
                 {
@@ -292,6 +348,23 @@ describe('GeneralReimbursementClaimPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/^Full name/)).toHaveValue(
       'Dr. Saved Applicant',
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Next: Claim details' }),
+    );
+    expect(screen.getByLabelText(/^Financial year/)).toHaveValue('2026');
+    expect(screen.getByLabelText(/^Programme/)).toHaveValue(
+      '01 — Administration',
+    );
+    expect(screen.getByLabelText(/^Expenditure item/)).toHaveValue(
+      '1101 — Travelling',
+    );
+    expect(screen.getByLabelText(/^Project/)).toHaveValue(
+      'Faculty Development',
+    );
+    expect(screen.getByLabelText(/^Description/)).toHaveValue(
+      'Conference travel reimbursement',
     );
   });
 });

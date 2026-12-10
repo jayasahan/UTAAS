@@ -449,6 +449,13 @@ describe('Officer Claim Review', () => {
             requestType: 'General Reimbursement Claim',
             claimKind: 'general-reimbursement',
             totalAmount: 4500.5,
+            voucherDetails: {
+              financialYear: '2026',
+              programme: '02 — Academic & Teaching',
+              expenditureItem: '1201 — Laboratory Consumables',
+              project: 'Faculty of Engineering',
+              description: 'Consumables purchased for undergraduate lab',
+            },
             papers: [],
             feeLines: [],
             expenses: [
@@ -470,6 +477,12 @@ describe('Officer Claim Review', () => {
     expect(
       screen.getByRole('heading', { name: 'Expense Particulars' }),
     ).toBeVisible();
+    expect(screen.getByText('Voucher & claim details')).toBeVisible();
+    expect(screen.getByText('02 — Academic & Teaching')).toBeVisible();
+    expect(screen.getByText('1201 — Laboratory Consumables')).toBeVisible();
+    expect(
+      screen.getByText('Consumables purchased for undergraduate lab'),
+    ).toBeVisible();
     expect(screen.getByText('Lab consumables for project')).toBeVisible();
     expect(screen.getByText('INV-2026-019')).toBeVisible();
     expect(screen.getByText('Approved lab purchase')).toBeVisible();
@@ -486,6 +499,17 @@ describe('Officer Claim Review', () => {
             requestType: 'Examination Duty Reimbursement Claim',
             claimKind: 'examination-duty',
             totalAmount: 1500,
+            personal: {
+              ...syntheticOfficerReview.personal,
+              address: 'Faculty of Engineering, Hapugala, Galle',
+            },
+            serviceDetails: {
+              financialYear: '2026',
+              position: 'Chief Hall Supervisor',
+              examination: 'End Semester Examination — Semester 5',
+              examinationCentreHall: 'Faculty of Engineering — Hall A',
+              dutyPerformed: 'Hall Supervisor',
+            },
             papers: [],
             feeLines: [],
             expenses: [],
@@ -509,6 +533,16 @@ describe('Officer Claim Review', () => {
     expect(
       screen.getByRole('heading', { name: 'Examination Duty Particulars' }),
     ).toBeVisible();
+    expect(
+      screen.getByText('Faculty of Engineering, Hapugala, Galle'),
+    ).toBeVisible();
+    expect(screen.getByText('Examination service details')).toBeVisible();
+    expect(screen.getByText('Chief Hall Supervisor')).toBeVisible();
+    expect(
+      screen.getByText('End Semester Examination — Semester 5'),
+    ).toBeVisible();
+    expect(screen.getByText('Faculty of Engineering — Hall A')).toBeVisible();
+    expect(screen.getByText('Hall Supervisor')).toBeVisible();
     expect(screen.getByText('EC5060 Hall A Invigilation')).toBeVisible();
     expect(screen.getByText('09:00–12:00')).toBeVisible();
     expect(screen.getByText('Chief Invigilator')).toBeVisible();

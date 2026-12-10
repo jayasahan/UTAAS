@@ -539,7 +539,14 @@ export class WorkflowStateMachineService {
     request: Request,
     updatedFormData: Record<string, any>,
   ) {
-    const allowedFields = ['personal', 'expenses', 'supportingDocuments', 'declaration', 'comments'];
+    const allowedFields = [
+      'personal',
+      'voucherDetails',
+      'expenses',
+      'supportingDocuments',
+      'declaration',
+      'comments',
+    ];
     const sanitizedUpdates: Record<string, any> = {};
     for (const key of Object.keys(updatedFormData || {})) {
       if (allowedFields.includes(key)) {
@@ -548,6 +555,10 @@ export class WorkflowStateMachineService {
     }
 
     const updatedPersonal = sanitizedUpdates.personal || request.formData?.personal || {};
+    const updatedVoucherDetails =
+      sanitizedUpdates.voucherDetails !== undefined
+        ? sanitizedUpdates.voucherDetails
+        : request.formData?.voucherDetails || {};
     const updatedExpenses =
       sanitizedUpdates.expenses !== undefined
         ? sanitizedUpdates.expenses
@@ -584,6 +595,7 @@ export class WorkflowStateMachineService {
       ...request.formData,
       ...sanitizedUpdates,
       personal: updatedPersonal,
+      voucherDetails: updatedVoucherDetails,
       expenses: updatedExpenses,
       supportingDocuments: preservedDocuments,
       calculation,
@@ -595,7 +607,14 @@ export class WorkflowStateMachineService {
     request: Request,
     updatedFormData: Record<string, any>,
   ) {
-    const allowedFields = ['personal', 'duties', 'supportingDocuments', 'declaration', 'comments'];
+    const allowedFields = [
+      'personal',
+      'serviceDetails',
+      'duties',
+      'supportingDocuments',
+      'declaration',
+      'comments',
+    ];
     const sanitizedUpdates: Record<string, any> = {};
     for (const key of Object.keys(updatedFormData || {})) {
       if (allowedFields.includes(key)) {
@@ -604,6 +623,10 @@ export class WorkflowStateMachineService {
     }
 
     const updatedPersonal = sanitizedUpdates.personal || request.formData?.personal || {};
+    const updatedServiceDetails =
+      sanitizedUpdates.serviceDetails !== undefined
+        ? sanitizedUpdates.serviceDetails
+        : request.formData?.serviceDetails || {};
     const updatedDuties =
       sanitizedUpdates.duties !== undefined
         ? sanitizedUpdates.duties
@@ -645,6 +668,7 @@ export class WorkflowStateMachineService {
       ...request.formData,
       ...sanitizedUpdates,
       personal: updatedPersonal,
+      serviceDetails: updatedServiceDetails,
       duties: updatedDuties,
       supportingDocuments: preservedDocuments,
       calculation,

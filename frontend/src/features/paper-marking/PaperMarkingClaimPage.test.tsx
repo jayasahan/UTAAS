@@ -25,9 +25,7 @@ async function personal(user: ReturnType<typeof userEvent.setup>) {
 async function payment(user: ReturnType<typeof userEvent.setup>) {
   for (const [label, value] of [
     ['Academic year', '2024/2025'],
-    ['Semester', 'Semester 5'],
     ['Degree programme', 'BSc'],
-    ['Course code', 'EC5060'],
     ['Examination type', 'Final'],
     ['Examiner role', 'First Examiner'],
   ]) {
@@ -36,9 +34,14 @@ async function payment(user: ReturnType<typeof userEvent.setup>) {
     });
     await user.selectOptions(control, value!);
   }
-  fireEvent.change(screen.getByLabelText(/^Title of paper/), {
-    target: { value: 'EC5060 Software Engineering' },
-  });
+  await user.selectOptions(
+    await screen.findByRole('combobox', { name: /^Semester — paper 1/ }),
+    'Semester 5',
+  );
+  await user.selectOptions(
+    await screen.findByRole('combobox', { name: 'Select course for paper 1' }),
+    'EC5060',
+  );
   fireEvent.change(screen.getByLabelText(/^Duration/), {
     target: { value: '3' },
   });
@@ -174,7 +177,9 @@ describe('paper-marking claim UI', () => {
     );
     for (const value of [
       ...Object.values(form.personal),
-      ...Object.values(form.academic),
+      ...(Object.keys(academicLabels) as (keyof typeof academicLabels)[]).map(
+        (key) => form.academic[key],
+      ),
     ])
       expect(screen.getByText(value)).toBeVisible();
     expect(
@@ -360,7 +365,7 @@ describe('paper-marking claim UI', () => {
       screen.getByRole('heading', { name: 'Review & Submit' }),
     ).toBeVisible();
     expect(screen.getByText('Local Lecturer')).toBeVisible();
-    expect(screen.getByText(/EC5060 Software Engineering/)).toBeVisible();
+    expect(screen.getByText(/EC5060 — Software Engineering/)).toBeVisible();
     expect(screen.getByText(/appointment.pdf/)).toHaveTextContent(
       'not uploaded',
     );
@@ -401,6 +406,10 @@ describe('paper-marking claim UI', () => {
     await payment(user);
     await user.click(screen.getByRole('button', { name: '← Previous' }));
     await user.click(screen.getByRole('button', { name: '+ Add paper row' }));
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /^Semester — paper 2/ }),
+      'Semester 5',
+    );
     await user.type(
       screen.getByRole('textbox', { name: 'Title of paper — paper 2' }),
       'EC5070 Practical',
@@ -468,7 +477,7 @@ describe('paper-marking claim UI', () => {
     };
     expect(payload.papers).toHaveLength(2);
     expect(payload.papers[0]).toMatchObject({
-      title: 'EC5060 Software Engineering',
+      title: 'EC5060 — Software Engineering',
       assessmentUnit: 'candidates',
     });
     expect(payload.papers[1]).toMatchObject({

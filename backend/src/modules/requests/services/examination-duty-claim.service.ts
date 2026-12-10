@@ -76,6 +76,7 @@ export class ExaminationDutyClaimService {
 
     const formData = {
       personal: dto.personal || {},
+      serviceDetails: dto.serviceDetails || {},
       duties,
       calculation,
       supportingDocuments: dto.supportingDocuments || [],
@@ -107,9 +108,15 @@ export class ExaminationDutyClaimService {
           ? dto.supportingDocuments
           : existing.formData?.supportingDocuments || [];
 
+      const preservedServiceDetails =
+        dto.serviceDetails !== undefined
+          ? dto.serviceDetails
+          : existing.formData?.serviceDetails || {};
+
       existing.formData = {
         ...existing.formData,
         ...formData,
+        serviceDetails: preservedServiceDetails,
         supportingDocuments: preservedDocuments,
       };
       existing.totalAmount = calculation.totalAmount;
@@ -191,6 +198,7 @@ export class ExaminationDutyClaimService {
       request.totalAmount = calculation.totalAmount;
       request.formData = {
         personal: dto.personal || {},
+        serviceDetails: dto.serviceDetails || {},
         duties: dto.duties,
         calculation,
         supportingDocuments: dto.supportingDocuments || [],

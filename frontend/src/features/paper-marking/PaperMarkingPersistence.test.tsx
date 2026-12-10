@@ -151,9 +151,10 @@ describe('paper marking draft persistence UI', () => {
       );
       expect(await screen.findByDisplayValue('Saved Lecturer')).toBeVisible();
       await user.click(screen.getByRole('button', { name: 'Continue →' }));
-      expect(screen.getByDisplayValue('EC5060')).toBeVisible();
-      expect(screen.getByDisplayValue('Saved Course')).toBeVisible();
       expect(screen.getByDisplayValue('Saved paper')).toBeVisible();
+      expect(
+        screen.getByRole('combobox', { name: 'Select course for paper 1' }),
+      ).toHaveValue('EC5060');
       expect(screen.getByText(/Draft reference: UT-DRAFT-2/)).toBeVisible();
     } finally {
       window.history.replaceState(

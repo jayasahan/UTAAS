@@ -1,4 +1,4 @@
-import type { FieldError, PaperRow } from '../model';
+import { extractCourseCode, type FieldError, type PaperRow } from '../model';
 import type { PaperStructureResponse } from './contracts';
 
 /** Mirrors submission's exclusion of ALL claims belonging to the current applicant. */
@@ -21,6 +21,9 @@ export function settingAvailability(
 }
 // Structural input accepts shared rows added to the claim model in PR #64.
 type SettingQuotaRow = Pick<PaperRow, 'id' | 'settingCount'> & {
+  semester?: string;
+  courseCode?: string;
+  title?: string;
   settingShare?: {
     isShared?: boolean;
     questionsClaimed?: number | string;
@@ -32,6 +35,55 @@ type SettingQuotaRow = Pick<PaperRow, 'id' | 'settingCount'> & {
     totalQuestions?: number;
   };
 };
+
+export function rowCourseCode(
+  row: { courseCode?: string; title?: string },
+  fallbackCourseCode = '',
+): string {
+  const direct = row.courseCode?.trim().toUpperCase();
+  if (direct) return direct;
+  const extracted = row.title ? extractCourseCode(row.title) : '';
+  if (extracted) return extracted;
+  return fallbackCourseCode.trim().toUpperCase();
+}
+
+export function rowSemester(
+  row: { semester?: string },
+  fallbackSemester = '',
+): string {
+  return row.semester?.trim() || fallbackSemester.trim();
+}
+
+export function rowStructureLookup(
+  structuresByKey: Readonly<Record<string, PaperStructureResponse | null>>,
+  row: { semester?: string; courseCode?: string; title?: string },
+  fallbackCourseCode = '',
+  fallbackSemester = '',
+): PaperStructureResponse | null {
+  const code = rowCourseCode(row, fallbackCourseCode);
+  if (!code) return null;
+  const sem = rowSemester(row, fallbackSemester);
+  const compositeKey = sem ? `${code}::${sem}` : code;
+  return structuresByKey[compositeKey] ?? structuresByKey[code] ?? null;
+}
+
+export function settingQuotaErrorsByCourse(
+  papers: SettingQuotaRow[],
+  structuresByCourse: Readonly<Record<string, PaperStructureResponse | null>>,
+  examinerId?: string,
+  fallbackCourseCode = '',
+  fallbackSemester = '',
+): FieldError[] {
+  return papers.flatMap((row) => {
+    const data = rowStructureLookup(
+      structuresByCourse,
+      row,
+      fallbackCourseCode,
+      fallbackSemester,
+    );
+    return settingQuotaErrors([row], data, examinerId);
+  });
+}
 export function settingQuotaErrors(
   papers: SettingQuotaRow[],
   data: PaperStructureResponse | null,

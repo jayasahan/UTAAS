@@ -32,6 +32,7 @@ import {
 import {
   GENERAL_REIMBURSEMENT_DOCUMENT_CATEGORIES,
   GENERAL_REIMBURSEMENT_EXPENSE_CATEGORIES,
+  GENERAL_REIMBURSEMENT_FINANCIAL_YEAR_OPTIONS,
 } from '../constants/general-reimbursement-options.constant';
 
 @ApiTags('General Reimbursement Claims')
@@ -53,6 +54,7 @@ export class GeneralReimbursementController {
       designations: DESIGNATION_OPTIONS,
       departments: FACULTY_DEPARTMENT_OPTIONS,
       staffMembers: STAFF_DIRECTORY_OPTIONS,
+      financialYears: GENERAL_REIMBURSEMENT_FINANCIAL_YEAR_OPTIONS,
       expenseCategories: GENERAL_REIMBURSEMENT_EXPENSE_CATEGORIES,
       documentCategories: GENERAL_REIMBURSEMENT_DOCUMENT_CATEGORIES,
       userDepartmentCode: user?.department?.code || null,

@@ -30,6 +30,9 @@ const dropdownResponse = {
     },
   ],
   staffMembers: [],
+  financialYears: ['2026', '2025', '2024'],
+  serviceRoles: ['Hall Supervisor', 'Invigilator', 'Hall Attendant'],
+  examTypes: ['End Semester Examination', 'Mid Semester Examination'],
   dutyTypes: ['Chief Invigilator', 'Invigilator', 'Hall Supervisor'],
   documentCategories: [
     {
@@ -113,12 +116,48 @@ describe('ExaminationDutyClaimPage', () => {
       ),
     );
     await user.type(
+      screen.getByLabelText(/^Address/),
+      'Faculty of Engineering, Hapugala, Galle',
+    );
+    await user.type(
       screen.getByLabelText(/^My Reference Title/),
       'Semester 5 Hall A Invigilation',
     );
 
     await user.click(
       screen.getByRole('button', { name: 'Next: Duty details' }),
+    );
+
+    // Programme, Project, and Expenditure item should not appear on Examination Duty
+    expect(screen.queryByLabelText(/^Programme/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Project/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/^Expenditure item/),
+    ).not.toBeInTheDocument();
+
+    // Step 2 must block advancing until service details are completed
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Enter the financial year.')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Supporting documents' }),
+    ).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/^Financial year/), '2026');
+    await user.type(
+      screen.getByLabelText(/^Position/),
+      'Chief Hall Supervisor',
+    );
+    await user.type(
+      screen.getByLabelText(/^Examination \*/),
+      'End Semester Examination — Semester 5',
+    );
+    await user.type(
+      screen.getByLabelText(/^Examination centre \/ hall/),
+      'Faculty of Engineering — Hall A',
+    );
+    await user.type(
+      screen.getByLabelText(/^Examination duty performed/),
+      'Hall Supervisor',
     );
 
     await user.type(
@@ -166,6 +205,17 @@ describe('ExaminationDutyClaimPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Continue' }));
     await user.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(
+      screen.getByText('Faculty of Engineering, Hapugala, Galle'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Chief Hall Supervisor')).toBeInTheDocument();
+    expect(
+      screen.getByText('End Semester Examination — Semester 5'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Faculty of Engineering — Hall A'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Hall Supervisor')).toBeInTheDocument();
     await user.click(
       screen.getByLabelText(/I declare that the information provided/),
     );
@@ -182,7 +232,14 @@ describe('ExaminationDutyClaimPage', () => {
     );
     expect(submitCall).toBeDefined();
     const body = JSON.parse(String(submitCall?.[1]?.body)) as {
-      personal?: { referenceTitle?: string };
+      personal?: { referenceTitle?: string; address?: string };
+      serviceDetails?: {
+        financialYear?: string;
+        position?: string;
+        examination?: string;
+        examinationCentreHall?: string;
+        dutyPerformed?: string;
+      };
       duties: Array<{
         duty: string;
         startTime: string;
@@ -194,6 +251,16 @@ describe('ExaminationDutyClaimPage', () => {
     expect(body.personal?.referenceTitle).toBe(
       'Semester 5 Hall A Invigilation',
     );
+    expect(body.personal?.address).toBe(
+      'Faculty of Engineering, Hapugala, Galle',
+    );
+    expect(body.serviceDetails).toEqual({
+      financialYear: '2026',
+      position: 'Chief Hall Supervisor',
+      examination: 'End Semester Examination — Semester 5',
+      examinationCentreHall: 'Faculty of Engineering — Hall A',
+      dutyPerformed: 'Hall Supervisor',
+    });
     expect(body.duties).toEqual([
       expect.objectContaining({
         duty: 'EC5060 Invigilation',
@@ -206,6 +273,7 @@ describe('ExaminationDutyClaimPage', () => {
   });
 
   it('resumes an existing examination duty draft from ?draftId', async () => {
+    const user = userEvent.setup();
     const fetcher = vi.fn((input: string | URL | Request) => {
       const url = String(input);
       if (url.endsWith('/auth/me')) return Promise.resolve(ok(lecturerProfile));
@@ -224,6 +292,14 @@ describe('ExaminationDutyClaimPage', () => {
                 designation: 'Professor',
                 department: 'EIE',
                 staffId: 'ENG/AC/0101',
+                address: 'Hapugala, Galle',
+              },
+              serviceDetails: {
+                financialYear: '2026',
+                position: 'Hall Supervisor',
+                examination: 'End Semester Examination — Semester 6',
+                examinationCentreHall: 'Faculty of Engineering — Hall B',
+                dutyPerformed: 'Invigilator',
               },
               duties: [
                 {
@@ -252,5 +328,21 @@ describe('ExaminationDutyClaimPage', () => {
       await screen.findByText(/Resumed draft UT-2026-ED-DRAFT/),
     ).toBeInTheDocument();
     expect(screen.getByLabelText(/^Full name/)).toHaveValue('Dr. Duty Draft');
+    expect(screen.getByLabelText(/^Address/)).toHaveValue('Hapugala, Galle');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Next: Duty details' }),
+    );
+    expect(screen.getByLabelText(/^Financial year/)).toHaveValue('2026');
+    expect(screen.getByLabelText(/^Position/)).toHaveValue('Hall Supervisor');
+    expect(screen.getByLabelText(/^Examination \*/)).toHaveValue(
+      'End Semester Examination — Semester 6',
+    );
+    expect(screen.getByLabelText(/^Examination centre \/ hall/)).toHaveValue(
+      'Faculty of Engineering — Hall B',
+    );
+    expect(screen.getByLabelText(/^Examination duty performed/)).toHaveValue(
+      'Invigilator',
+    );
   });
 });

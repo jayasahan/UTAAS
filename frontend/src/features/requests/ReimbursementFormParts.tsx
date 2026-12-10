@@ -60,6 +60,7 @@ export function ReimbursementPersonalStep({
   onChange,
   nextStepsSummary,
   referenceTitlePlaceholder = 'e.g., Semester 5 Claim',
+  showAddress = false,
 }: {
   idPrefix: string;
   personal: PersonalInfo;
@@ -71,6 +72,7 @@ export function ReimbursementPersonalStep({
   onChange: (key: keyof PersonalInfo, value: string) => void;
   nextStepsSummary: string;
   referenceTitlePlaceholder?: string;
+  showAddress?: boolean;
 }) {
   const designationOptions = [
     ...designations.map((d) => ({ value: d, label: d })),
@@ -175,6 +177,19 @@ export function ReimbursementPersonalStep({
               }
             }}
           />
+          {showAddress && (
+            <div className="md:col-span-2">
+              <Input
+                id={`${idPrefix}-address`}
+                label="Address (optional)"
+                placeholder="e.g., Faculty of Engineering, Hapugala, Galle"
+                maxLength={300}
+                value={personal.address ?? ''}
+                hint="Mailing or residential address to accompany your attached department."
+                onChange={(event) => onChange('address', event.target.value)}
+              />
+            </div>
+          )}
           <div className="md:col-span-2">
             <Input
               id={`${idPrefix}-reference-title`}

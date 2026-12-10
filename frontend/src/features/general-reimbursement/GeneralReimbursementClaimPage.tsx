@@ -5,13 +5,18 @@ import { useSession } from '../../auth/session';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { Alert, Skeleton } from '../../components/common/Feedback';
-import { Checkbox, Textarea } from '../../components/common/FormControls';
+import {
+  Checkbox,
+  Input,
+  Textarea,
+} from '../../components/common/FormControls';
 import { Table, TableCell, TableHead } from '../../components/common/Table';
 import {
   DEFAULT_DEPARTMENTS,
   DEFAULT_DESIGNATIONS,
   DEFAULT_STAFF_MEMBERS,
 } from '../paper-marking/academicOptions';
+import { SelectableInput } from '../paper-marking/components/InformationStep';
 import type {
   PersistedClaim,
   PersistedDocument,
@@ -37,14 +42,18 @@ import {
 } from '../requests/reimbursementShared';
 import {
   DEFAULT_EXPENSE_CATEGORIES,
+  DEFAULT_FINANCIAL_YEARS,
   DEFAULT_GENERAL_DOCUMENT_CATEGORIES,
   decodeGeneralReimbursementOptions,
+  emptyVoucherDetails,
   newExpenseRow,
   restoreGeneralFormData,
   toGeneralDraftPayload,
   toGeneralSubmitPayload,
   validateGeneralExpenseRows,
+  validateGeneralVoucherDetails,
   type GeneralExpenseRow,
+  type GeneralVoucherDetails,
 } from './persistence';
 
 type StepNumber = 1 | 2 | 3 | 4;
@@ -83,6 +92,8 @@ export function GeneralReimbursementClaimPage() {
   const [personalOverrides, setPersonalOverrides] = useState<
     Partial<PersonalInfo>
   >({});
+  const [voucherDetails, setVoucherDetails] =
+    useState<GeneralVoucherDetails>(emptyVoucherDetails);
   const [expenses, setExpenses] = useState<GeneralExpenseRow[]>([
     newExpenseRow(1),
   ]);
@@ -99,6 +110,7 @@ export function GeneralReimbursementClaimPage() {
   const [declarationAccepted, setDeclarationAccepted] = useState(false);
   const [comments, setComments] = useState('');
   const [personalAttempted, setPersonalAttempted] = useState(false);
+  const [voucherAttempted, setVoucherAttempted] = useState(false);
   const [expenseError, setExpenseError] = useState('');
   const [documentError, setDocumentError] = useState('');
   const [draftBusy, setDraftBusy] = useState(Boolean(validQueryDraftId));
@@ -125,11 +137,24 @@ export function GeneralReimbursementClaimPage() {
   const designations = options?.designations ?? DEFAULT_DESIGNATIONS;
   const departments = options?.departments ?? DEFAULT_DEPARTMENTS;
   const staffMembers = options?.staffMembers ?? DEFAULT_STAFF_MEMBERS;
+  const financialYears = options?.financialYears ?? DEFAULT_FINANCIAL_YEARS;
   const expenseCategories =
     options?.expenseCategories ?? DEFAULT_EXPENSE_CATEGORIES;
   const documentCategories =
     options?.documentCategories ?? DEFAULT_GENERAL_DOCUMENT_CATEGORIES;
   const allowedDocCategoryValues = documentCategories.map((c) => c.value);
+  const financialYearOptions = [
+    ...financialYears.map((year) => ({ value: year, label: year })),
+    ...(voucherDetails.financialYear &&
+    !financialYears.includes(voucherDetails.financialYear)
+      ? [
+          {
+            value: voucherDetails.financialYear,
+            label: voucherDetails.financialYear,
+          },
+        ]
+      : []),
+  ];
 
   const loadedProfile = profile.data;
   const personal: PersonalInfo = {
@@ -173,6 +198,7 @@ export function GeneralReimbursementClaimPage() {
         if (!active) return;
         const restored = restoreGeneralFormData(claim.formData);
         setPersonalOverrides(restored.personal);
+        setVoucherDetails(restored.voucherDetails);
         setExpenses(restored.expenses);
         nextExpenseId.current = restored.expenses.length + 1;
         setUploadedDocuments(restored.uploadedDocuments);
@@ -229,8 +255,39 @@ export function GeneralReimbursementClaimPage() {
         : undefined,
   };
 
+  const voucherErrors = {
+    financialYear:
+      voucherAttempted && !voucherDetails.financialYear.trim()
+        ? 'Enter the financial year.'
+        : undefined,
+    programme:
+      voucherAttempted && !voucherDetails.programme.trim()
+        ? 'Enter the programme.'
+        : undefined,
+    expenditureItem:
+      voucherAttempted && !voucherDetails.expenditureItem.trim()
+        ? 'Enter the expenditure item.'
+        : undefined,
+    project:
+      voucherAttempted && !voucherDetails.project.trim()
+        ? 'Enter the project.'
+        : undefined,
+    description:
+      voucherAttempted && !voucherDetails.description.trim()
+        ? 'Enter the claim description.'
+        : undefined,
+  };
+
   function changePersonal(key: keyof PersonalInfo, value: string) {
     setPersonalOverrides((current) => ({ ...current, [key]: value }));
+    setDeclarationAccepted(false);
+  }
+
+  function changeVoucherDetail(
+    key: keyof GeneralVoucherDetails,
+    value: string,
+  ) {
+    setVoucherDetails((current) => ({ ...current, [key]: value }));
     setDeclarationAccepted(false);
   }
 
@@ -364,6 +421,34 @@ export function GeneralReimbursementClaimPage() {
       }
     }
     if (step === 2) {
+      setVoucherAttempted(true);
+      const firstMissingVoucher = [
+        {
+          id: 'general-reimbursement-financial-year',
+          value: voucherDetails.financialYear,
+        },
+        {
+          id: 'general-reimbursement-programme',
+          value: voucherDetails.programme,
+        },
+        {
+          id: 'general-reimbursement-expenditure-item',
+          value: voucherDetails.expenditureItem,
+        },
+        {
+          id: 'general-reimbursement-project',
+          value: voucherDetails.project,
+        },
+        {
+          id: 'general-reimbursement-description',
+          value: voucherDetails.description,
+        },
+      ].find(({ value }) => !value.trim());
+      if (firstMissingVoucher) {
+        document.getElementById(firstMissingVoucher.id)?.focus();
+        return;
+      }
+
       const validationMessage = validateGeneralExpenseRows(expenses);
       if (validationMessage) {
         setExpenseError(validationMessage);
@@ -401,6 +486,7 @@ export function GeneralReimbursementClaimPage() {
     try {
       payload = toGeneralDraftPayload({
         personal,
+        voucherDetails,
         expenses,
         uploadedDocuments,
         pendingLocalCount: localDocuments.length,
@@ -443,6 +529,7 @@ export function GeneralReimbursementClaimPage() {
     if (!session.client || submitLock.current || submitBusy) return;
     setSubmitError('');
     setPersonalAttempted(true);
+    setVoucherAttempted(true);
     if (
       !personal.fullName.trim() ||
       !personal.designation.trim() ||
@@ -455,10 +542,17 @@ export function GeneralReimbursementClaimPage() {
       return;
     }
 
+    const voucherError = validateGeneralVoucherDetails(voucherDetails);
+    if (voucherError) {
+      setSubmitError(voucherError);
+      return;
+    }
+
     let payload;
     try {
       payload = toGeneralSubmitPayload({
         personal,
+        voucherDetails,
         expenses,
         uploadedDocuments,
         pendingLocalCount: localDocuments.length,
@@ -590,191 +684,285 @@ export function GeneralReimbursementClaimPage() {
       )}
 
       {step === 2 && (
-        <Card className="space-y-5">
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold text-brand">
-              Expense Particulars
-            </h2>
-            <p className="text-sm text-muted">
-              Add each expense item claimed for reimbursement. The backend
-              verifies and computes the authoritative total on save and submit.
-            </p>
-          </div>
-          {expenseError && (
-            <Alert title="Check expense entries" tone="danger" urgent>
-              <p>{expenseError}</p>
-            </Alert>
-          )}
-          <Table caption="General reimbursement expense entries">
-            <thead className="hidden md:table-header-group">
-              <tr>
-                <TableHead className="md:w-36">Date</TableHead>
-                <TableHead className="md:w-64">
-                  Expense particulars / description
-                </TableHead>
-                <TableHead className="md:w-44">Category</TableHead>
-                <TableHead className="md:w-32">Receipt / Ref</TableHead>
-                <TableHead className="md:w-36">Amount (LKR)</TableHead>
-                <TableHead className="md:w-14">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </tr>
-            </thead>
-            <tbody className="block space-y-3 md:table-row-group md:space-y-0">
-              {expenses.map((expense, index) => (
-                <tr
-                  key={expense.id}
-                  className="block rounded-control bg-canvas p-3 md:table-row md:bg-transparent md:p-0"
-                >
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`expense-date-${expense.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Date for expense entry {index + 1}
-                    </label>
-                    <input
-                      id={`expense-date-${expense.id}`}
-                      type="date"
-                      value={expense.date}
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeExpense(expense.id, 'date', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`expense-description-${expense.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Expense description for entry {index + 1}
-                    </label>
-                    <input
-                      id={`expense-description-${expense.id}`}
-                      type="text"
-                      value={expense.description}
-                      placeholder="Enter expense description"
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeExpense(
-                          expense.id,
-                          'description',
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`expense-category-${expense.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Category for expense entry {index + 1}
-                    </label>
-                    <select
-                      id={`expense-category-${expense.id}`}
-                      value={expense.category}
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeExpense(
-                          expense.id,
-                          'category',
-                          event.target.value,
-                        )
-                      }
-                    >
-                      <option value="">Select category (optional)</option>
-                      {expenseCategories.map((category) => (
-                        <option key={category} value={category}>
-                          {category}
-                        </option>
-                      ))}
-                      {expense.category &&
-                        !expenseCategories.includes(expense.category) && (
-                          <option value={expense.category}>
-                            {expense.category}
-                          </option>
-                        )}
-                    </select>
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`expense-receipt-${expense.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Receipt or invoice number for expense entry {index + 1}
-                    </label>
-                    <input
-                      id={`expense-receipt-${expense.id}`}
-                      type="text"
-                      value={expense.receiptNumber}
-                      placeholder="Optional ref"
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeExpense(
-                          expense.id,
-                          'receiptNumber',
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`expense-amount-${expense.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Amount (LKR) for expense entry {index + 1}
-                    </label>
-                    <input
-                      id={`expense-amount-${expense.id}`}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={expense.amount}
-                      placeholder="0.00"
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeExpense(expense.id, 'amount', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="flex justify-end p-2 md:table-cell md:text-center">
-                    <Button
-                      variant="ghost"
-                      className="min-h-10 px-2 text-danger"
-                      aria-label={`Remove expense entry ${index + 1}`}
-                      onClick={() => removeExpense(expense.id)}
-                    >
-                      ×
-                    </Button>
-                  </TableCell>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              variant="primary"
-              className="min-h-9 px-3 py-2 text-xs"
-              onClick={addExpense}
-            >
-              + Add expense row
-            </Button>
-            <div className="flex min-h-14 items-center justify-between gap-5 rounded-control bg-success-subtle px-4 py-3 text-success-ink sm:min-w-80">
-              <span className="text-xs font-bold uppercase tracking-wide">
-                Claimed total (entry sum)
-              </span>
-              <output
-                aria-live="polite"
-                className="text-lg font-bold tabular-nums"
-              >
-                {formatLkrCents(totalCents)}
-              </output>
+        <Card className="space-y-8">
+          <fieldset className="min-w-0">
+            <legend className="text-xl font-bold text-brand">
+              Voucher &amp; Claim Details
+            </legend>
+            <div className="mt-2 space-y-5">
+              <p className="text-sm text-muted">
+                Enter the financial year, accounting vote details, overall
+                description, and payee for this reimbursement claim.
+              </p>
+              <div className="grid gap-5 md:grid-cols-2">
+                <SelectableInput
+                  id="general-reimbursement-financial-year"
+                  label="Financial year"
+                  required
+                  maxLength={50}
+                  value={voucherDetails.financialYear}
+                  options={financialYearOptions}
+                  placeholder="Select or enter financial year (e.g., 2026)"
+                  {...(voucherErrors.financialYear
+                    ? { error: voucherErrors.financialYear }
+                    : {})}
+                  onChange={(val) => changeVoucherDetail('financialYear', val)}
+                />
+                <Input
+                  id="general-reimbursement-programme"
+                  label="Programme"
+                  required
+                  maxLength={200}
+                  placeholder="e.g., 02 — Academic & Teaching"
+                  value={voucherDetails.programme}
+                  {...(voucherErrors.programme
+                    ? { error: voucherErrors.programme }
+                    : {})}
+                  onChange={(event) =>
+                    changeVoucherDetail('programme', event.target.value)
+                  }
+                />
+                <Input
+                  id="general-reimbursement-expenditure-item"
+                  label="Expenditure item"
+                  required
+                  maxLength={200}
+                  placeholder="e.g., 1201 — Stationery & Office Requisites"
+                  hint="Object code or vote item for this expenditure."
+                  value={voucherDetails.expenditureItem}
+                  {...(voucherErrors.expenditureItem
+                    ? { error: voucherErrors.expenditureItem }
+                    : {})}
+                  onChange={(event) =>
+                    changeVoucherDetail('expenditureItem', event.target.value)
+                  }
+                />
+                <Input
+                  id="general-reimbursement-project"
+                  label="Project"
+                  required
+                  maxLength={200}
+                  placeholder="e.g., Faculty of Engineering / Research Grant"
+                  value={voucherDetails.project}
+                  {...(voucherErrors.project
+                    ? { error: voucherErrors.project }
+                    : {})}
+                  onChange={(event) =>
+                    changeVoucherDetail('project', event.target.value)
+                  }
+                />
+                <div className="md:col-span-2">
+                  <Textarea
+                    id="general-reimbursement-description"
+                    label="Description"
+                    required
+                    rows={3}
+                    maxLength={1000}
+                    placeholder="Enter overall details or purpose of this reimbursement claim"
+                    value={voucherDetails.description}
+                    {...(voucherErrors.description
+                      ? { error: voucherErrors.description }
+                      : {})}
+                    onChange={(event) =>
+                      changeVoucherDetail('description', event.target.value)
+                    }
+                  />
+                </div>
+              </div>
             </div>
-          </div>
+          </fieldset>
+
+          <section className="space-y-5 border-t border-border pt-6">
+            <div className="space-y-2">
+              <h2 className="text-xl font-bold text-brand">
+                Expense Particulars
+              </h2>
+              <p className="text-sm text-muted">
+                Add each expense item claimed for reimbursement. The backend
+                verifies and computes the authoritative total on save and
+                submit.
+              </p>
+            </div>
+            {expenseError && (
+              <Alert title="Check expense entries" tone="danger" urgent>
+                <p>{expenseError}</p>
+              </Alert>
+            )}
+            <Table caption="General reimbursement expense entries">
+              <thead className="hidden md:table-header-group">
+                <tr>
+                  <TableHead className="md:w-36">Date</TableHead>
+                  <TableHead className="md:w-64">
+                    Expense particulars / description
+                  </TableHead>
+                  <TableHead className="md:w-44">Category</TableHead>
+                  <TableHead className="md:w-32">Receipt / Ref</TableHead>
+                  <TableHead className="md:w-36">Amount (LKR)</TableHead>
+                  <TableHead className="md:w-14">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </tr>
+              </thead>
+              <tbody className="block space-y-3 md:table-row-group md:space-y-0">
+                {expenses.map((expense, index) => (
+                  <tr
+                    key={expense.id}
+                    className="block rounded-control bg-canvas p-3 md:table-row md:bg-transparent md:p-0"
+                  >
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`expense-date-${expense.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Date for expense entry {index + 1}
+                      </label>
+                      <input
+                        id={`expense-date-${expense.id}`}
+                        type="date"
+                        value={expense.date}
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeExpense(expense.id, 'date', event.target.value)
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`expense-description-${expense.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Expense description for entry {index + 1}
+                      </label>
+                      <input
+                        id={`expense-description-${expense.id}`}
+                        type="text"
+                        value={expense.description}
+                        placeholder="Enter expense description"
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeExpense(
+                            expense.id,
+                            'description',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`expense-category-${expense.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Category for expense entry {index + 1}
+                      </label>
+                      <select
+                        id={`expense-category-${expense.id}`}
+                        value={expense.category}
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeExpense(
+                            expense.id,
+                            'category',
+                            event.target.value,
+                          )
+                        }
+                      >
+                        <option value="">Select category (optional)</option>
+                        {expenseCategories.map((category) => (
+                          <option key={category} value={category}>
+                            {category}
+                          </option>
+                        ))}
+                        {expense.category &&
+                          !expenseCategories.includes(expense.category) && (
+                            <option value={expense.category}>
+                              {expense.category}
+                            </option>
+                          )}
+                      </select>
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`expense-receipt-${expense.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Receipt or invoice number for expense entry {index + 1}
+                      </label>
+                      <input
+                        id={`expense-receipt-${expense.id}`}
+                        type="text"
+                        value={expense.receiptNumber}
+                        placeholder="Optional ref"
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeExpense(
+                            expense.id,
+                            'receiptNumber',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`expense-amount-${expense.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Amount (LKR) for expense entry {index + 1}
+                      </label>
+                      <input
+                        id={`expense-amount-${expense.id}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        value={expense.amount}
+                        placeholder="0.00"
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeExpense(
+                            expense.id,
+                            'amount',
+                            event.target.value,
+                          )
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="flex justify-end p-2 md:table-cell md:text-center">
+                      <Button
+                        variant="ghost"
+                        className="min-h-10 px-2 text-danger"
+                        aria-label={`Remove expense entry ${index + 1}`}
+                        onClick={() => removeExpense(expense.id)}
+                      >
+                        ×
+                      </Button>
+                    </TableCell>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <Button
+                variant="primary"
+                className="min-h-9 px-3 py-2 text-xs"
+                onClick={addExpense}
+              >
+                + Add expense row
+              </Button>
+              <div className="flex min-h-14 items-center justify-between gap-5 rounded-control bg-success-subtle px-4 py-3 text-success-ink sm:min-w-80">
+                <span className="text-xs font-bold uppercase tracking-wide">
+                  Claimed total (entry sum)
+                </span>
+                <output
+                  aria-live="polite"
+                  className="text-lg font-bold tabular-nums"
+                >
+                  {formatLkrCents(totalCents)}
+                </output>
+              </div>
+            </div>
+          </section>
         </Card>
       )}
 
@@ -831,34 +1019,59 @@ export function GeneralReimbursementClaimPage() {
             </dl>
           </Card>
           <Card className="space-y-4">
-            <SectionHeading number={2}>Expense Particulars</SectionHeading>
-            <p className="text-sm">
-              Expense entries: {expenses.length}{' '}
-              <span aria-hidden="true">·</span> Claimed total (entry sum):{' '}
-              <strong>{formatLkrCents(totalCents)}</strong>
-            </p>
-            <ul className="space-y-2 text-sm">
-              {expenses.map((expense, index) => (
-                <li
-                  key={expense.id}
-                  className="break-words border-t border-border pt-2"
-                >
-                  <span className="font-semibold">Entry {index + 1}</span>
-                  {' · '}
-                  {expense.date || 'Date not entered'}
-                  {' · '}
-                  {expense.description || 'Description not entered'}
-                  {expense.category ? ` · ${expense.category}` : ''}
-                  {expense.receiptNumber
-                    ? ` · Ref ${expense.receiptNumber}`
-                    : ''}
-                  {' · '}
-                  {expense.amount
-                    ? formatLkrCents(amountInCents(expense.amount))
-                    : 'Amount not entered'}
-                </li>
-              ))}
-            </ul>
+            <SectionHeading number={2}>
+              Claim &amp; Expense Particulars
+            </SectionHeading>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <SummaryValue
+                label="Financial year"
+                value={voucherDetails.financialYear}
+              />
+              <SummaryValue
+                label="Programme"
+                value={voucherDetails.programme}
+              />
+              <SummaryValue
+                label="Expenditure item"
+                value={voucherDetails.expenditureItem}
+              />
+              <SummaryValue label="Project" value={voucherDetails.project} />
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="text-sm text-muted">Description</dt>
+                <dd className="mt-1 whitespace-pre-wrap break-words text-ink">
+                  {voucherDetails.description || 'Not provided'}
+                </dd>
+              </div>
+            </dl>
+            <div className="space-y-3 border-t border-border pt-4">
+              <p className="text-sm">
+                Expense entries: {expenses.length}{' '}
+                <span aria-hidden="true">·</span> Claimed total (entry sum):{' '}
+                <strong>{formatLkrCents(totalCents)}</strong>
+              </p>
+              <ul className="space-y-2 text-sm">
+                {expenses.map((expense, index) => (
+                  <li
+                    key={expense.id}
+                    className="break-words border-t border-border pt-2"
+                  >
+                    <span className="font-semibold">Entry {index + 1}</span>
+                    {' · '}
+                    {expense.date || 'Date not entered'}
+                    {' · '}
+                    {expense.description || 'Description not entered'}
+                    {expense.category ? ` · ${expense.category}` : ''}
+                    {expense.receiptNumber
+                      ? ` · Ref ${expense.receiptNumber}`
+                      : ''}
+                    {' · '}
+                    {expense.amount
+                      ? formatLkrCents(amountInCents(expense.amount))
+                      : 'Amount not entered'}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </Card>
           <Card className="space-y-4">
             <SectionHeading number={3}>Supporting Documents</SectionHeading>

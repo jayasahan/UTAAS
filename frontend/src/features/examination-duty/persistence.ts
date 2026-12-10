@@ -12,6 +12,14 @@ import {
   type SharedDropdownOptions,
 } from '../requests/reimbursementShared';
 
+export interface ExaminationDutyServiceDetails {
+  financialYear: string;
+  position: string;
+  examination: string;
+  examinationCentreHall: string;
+  dutyPerformed: string;
+}
+
 export interface ExaminationDutyEntry {
   id: number;
   date: string;
@@ -24,8 +32,37 @@ export interface ExaminationDutyEntry {
 }
 
 export interface ExaminationDutyOptions extends SharedDropdownOptions {
+  financialYears: string[];
+  serviceRoles: string[];
+  examTypes: string[];
   dutyTypes: string[];
 }
+
+export const DEFAULT_EXAM_DUTY_FINANCIAL_YEARS: readonly string[] = [
+  '2026',
+  '2025',
+  '2024',
+  '2023',
+];
+
+export const DEFAULT_SERVICE_ROLES: readonly string[] = [
+  'Hall Supervisor',
+  'Invigilator',
+  'Hall Attendant',
+  'Laboratory Technician',
+  'Laboratory Attendant',
+  'Laboratory Labourer',
+];
+
+export const DEFAULT_EXAM_TYPES: readonly string[] = [
+  'End Semester Examination',
+  'First & Qualifying Examination',
+  'Mid Semester Examination',
+  'Continuous Assessment (CA)',
+  'Practical / Laboratory Examination',
+  'Comprehensive Design Project (CDP) / FYP',
+  'Postgraduate Examination',
+];
 
 export const DEFAULT_DUTY_TYPES: readonly string[] = [
   'Chief Invigilator',
@@ -48,6 +85,16 @@ export const DEFAULT_EXAM_DUTY_DOCUMENT_CATEGORIES: readonly DocumentCategoryOpt
     { value: 'OTHER', label: 'Other Supporting Evidence' },
   ];
 
+export function emptyServiceDetails(): ExaminationDutyServiceDetails {
+  return {
+    financialYear: '',
+    position: '',
+    examination: '',
+    examinationCentreHall: '',
+    dutyPerformed: '',
+  };
+}
+
 export function newDutyEntry(id: number): ExaminationDutyEntry {
   return {
     id,
@@ -69,6 +116,33 @@ export function decodeExaminationDutyOptions(
     data,
     DEFAULT_EXAM_DUTY_DOCUMENT_CATEGORIES,
   );
+  const financialYears =
+    Array.isArray(data.financialYears) && data.financialYears.length > 0
+      ? data.financialYears
+          .filter(
+            (entry): entry is string =>
+              typeof entry === 'string' && Boolean(entry.trim()),
+          )
+          .map((entry) => entry.trim())
+      : [...DEFAULT_EXAM_DUTY_FINANCIAL_YEARS];
+  const serviceRoles =
+    Array.isArray(data.serviceRoles) && data.serviceRoles.length > 0
+      ? data.serviceRoles
+          .filter(
+            (entry): entry is string =>
+              typeof entry === 'string' && Boolean(entry.trim()),
+          )
+          .map((entry) => entry.trim())
+      : [...DEFAULT_SERVICE_ROLES];
+  const examTypes =
+    Array.isArray(data.examTypes) && data.examTypes.length > 0
+      ? data.examTypes
+          .filter(
+            (entry): entry is string =>
+              typeof entry === 'string' && Boolean(entry.trim()),
+          )
+          .map((entry) => entry.trim())
+      : [...DEFAULT_EXAM_TYPES];
   const dutyTypes =
     Array.isArray(data.dutyTypes) && data.dutyTypes.length > 0
       ? data.dutyTypes
@@ -81,6 +155,9 @@ export function decodeExaminationDutyOptions(
 
   return {
     ...shared,
+    financialYears,
+    serviceRoles,
+    examTypes,
     dutyTypes,
   };
 }
@@ -128,8 +205,52 @@ export function validateExaminationDutyRows(
   return null;
 }
 
+export function validateExaminationDutyServiceDetails(
+  details: ExaminationDutyServiceDetails,
+): string | null {
+  if (!details.financialYear.trim()) return 'Enter the financial year.';
+  if (!details.position.trim()) return 'Enter the position.';
+  if (!details.examination.trim()) return 'Enter the examination.';
+  if (!details.examinationCentreHall.trim())
+    return 'Enter the examination centre / hall.';
+  if (!details.dutyPerformed.trim())
+    return 'Enter the examination duty performed.';
+  return null;
+}
+
+function normalizeServiceDetails(
+  details: ExaminationDutyServiceDetails,
+): ExaminationDutyServiceDetails {
+  return {
+    financialYear: details.financialYear.trim(),
+    position: details.position.trim(),
+    examination: details.examination.trim(),
+    examinationCentreHall: details.examinationCentreHall.trim(),
+    dutyPerformed: details.dutyPerformed.trim(),
+  };
+}
+
+export function restoreExamDutyServiceDetails(
+  formData: Record<string, unknown>,
+): ExaminationDutyServiceDetails {
+  const raw =
+    formData.serviceDetails &&
+    typeof formData.serviceDetails === 'object' &&
+    !Array.isArray(formData.serviceDetails)
+      ? (formData.serviceDetails as Record<string, unknown>)
+      : {};
+  return {
+    financialYear: stringOrEmpty(raw.financialYear),
+    position: stringOrEmpty(raw.position),
+    examination: stringOrEmpty(raw.examination),
+    examinationCentreHall: stringOrEmpty(raw.examinationCentreHall),
+    dutyPerformed: stringOrEmpty(raw.dutyPerformed),
+  };
+}
+
 export function toExamDutyDraftPayload(args: {
   personal: PersonalInfo;
+  serviceDetails: ExaminationDutyServiceDetails;
   duties: readonly ExaminationDutyEntry[];
   uploadedDocuments: readonly PersistedDocument[];
   pendingLocalCount: number;
@@ -163,6 +284,7 @@ export function toExamDutyDraftPayload(args: {
 
   return {
     personal: { ...args.personal },
+    serviceDetails: normalizeServiceDetails(args.serviceDetails),
     duties,
     supportingDocuments: args.uploadedDocuments.map((doc) => ({
       name: doc.name,
@@ -178,6 +300,7 @@ export function toExamDutyDraftPayload(args: {
 
 export function toExamDutySubmitPayload(args: {
   personal: PersonalInfo;
+  serviceDetails: ExaminationDutyServiceDetails;
   duties: readonly ExaminationDutyEntry[];
   uploadedDocuments: readonly PersistedDocument[];
   pendingLocalCount: number;
@@ -190,6 +313,11 @@ export function toExamDutySubmitPayload(args: {
     );
   if (!args.declaration)
     throw new Error('Accept the declaration before submitting.');
+
+  const serviceError = validateExaminationDutyServiceDetails(
+    args.serviceDetails,
+  );
+  if (serviceError) throw new Error(serviceError);
 
   const rowError = validateExaminationDutyRows(args.duties);
   if (rowError) throw new Error(rowError);
@@ -212,6 +340,7 @@ export function toExamDutySubmitPayload(args: {
 
   return {
     personal: { ...args.personal },
+    serviceDetails: normalizeServiceDetails(args.serviceDetails),
     duties,
     supportingDocuments: args.uploadedDocuments.map((doc) => ({
       name: doc.name,
@@ -229,6 +358,7 @@ export function restoreExamDutyFormData(
   allowedDocCategories?: readonly string[],
 ): {
   personal: PersonalInfo;
+  serviceDetails: ExaminationDutyServiceDetails;
   duties: ExaminationDutyEntry[];
   uploadedDocuments: PersistedDocument[];
   declaration: boolean;
@@ -236,6 +366,7 @@ export function restoreExamDutyFormData(
   comments: string;
 } {
   const personal = restorePersonalInfo(formData);
+  const serviceDetails = restoreExamDutyServiceDetails(formData);
   const rawDuties = Array.isArray(formData.duties) ? formData.duties : [];
   const duties: ExaminationDutyEntry[] =
     rawDuties.length > 0
@@ -274,6 +405,7 @@ export function restoreExamDutyFormData(
 
   return {
     personal,
+    serviceDetails,
     duties,
     uploadedDocuments,
     declaration: formData.declaration === true,

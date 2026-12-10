@@ -13,6 +13,39 @@ import {
 import { Type } from 'class-transformer';
 import { PersonalInfoDto, SupportingDocumentDto } from './create-paper-marking-claim.dto';
 
+export class GeneralVoucherDetailsDto {
+  @ApiPropertyOptional({ example: '2026', description: 'Financial year (මුදල් වර්ෂය)' })
+  @IsOptional()
+  @IsString()
+  financialYear?: string;
+
+  @ApiPropertyOptional({ example: '02 — Academic & Teaching', description: 'Programme (වැඩ සටහන)' })
+  @IsOptional()
+  @IsString()
+  programme?: string;
+
+  @ApiPropertyOptional({
+    example: '1201 — Stationery & Office Requisites',
+    description: 'Expenditure item / object code (වැය විෂය)',
+  })
+  @IsOptional()
+  @IsString()
+  expenditureItem?: string;
+
+  @ApiPropertyOptional({ example: 'Faculty of Engineering', description: 'Project (ව්‍යාපෘතිය)' })
+  @IsOptional()
+  @IsString()
+  project?: string;
+
+  @ApiPropertyOptional({
+    example: 'Reimbursement for approved departmental laboratory consumables.',
+    description: 'Overall claim description (විස්තරය)',
+  })
+  @IsOptional()
+  @IsString()
+  description?: string;
+}
+
 export class GeneralExpenseRowDto {
   @ApiPropertyOptional({ example: '1', description: 'Client-side row identifier' })
   @IsOptional()
@@ -83,6 +116,15 @@ export class CreateGeneralReimbursementClaimDto {
   @Type(() => PersonalInfoDto)
   personal?: PersonalInfoDto;
 
+  @ApiPropertyOptional({
+    type: GeneralVoucherDetailsDto,
+    description: 'Financial voucher details (financial year, programme, expenditure item, project, description)',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeneralVoucherDetailsDto)
+  voucherDetails?: GeneralVoucherDetailsDto;
+
   @ApiProperty({ type: [GeneralExpenseRowDto], description: 'Expense entries claimed for reimbursement' })
   @IsArray()
   @ArrayMinSize(1)
@@ -114,6 +156,12 @@ export class SaveGeneralReimbursementDraftDto {
   @ValidateNested()
   @Type(() => PersonalInfoDto)
   personal?: PersonalInfoDto;
+
+  @ApiPropertyOptional({ type: GeneralVoucherDetailsDto })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => GeneralVoucherDetailsDto)
+  voucherDetails?: GeneralVoucherDetailsDto;
 
   @ApiPropertyOptional({ type: [PartialGeneralExpenseRowDto] })
   @IsOptional()

@@ -5,13 +5,18 @@ import { useSession } from '../../auth/session';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { Alert, Skeleton } from '../../components/common/Feedback';
-import { Checkbox, Textarea } from '../../components/common/FormControls';
+import {
+  Checkbox,
+  Input,
+  Textarea,
+} from '../../components/common/FormControls';
 import { Table, TableCell, TableHead } from '../../components/common/Table';
 import {
   DEFAULT_DEPARTMENTS,
   DEFAULT_DESIGNATIONS,
   DEFAULT_STAFF_MEMBERS,
 } from '../paper-marking/academicOptions';
+import { SelectableInput } from '../paper-marking/components/InformationStep';
 import type {
   PersistedClaim,
   PersistedDocument,
@@ -38,13 +43,19 @@ import {
 import {
   DEFAULT_DUTY_TYPES,
   DEFAULT_EXAM_DUTY_DOCUMENT_CATEGORIES,
+  DEFAULT_EXAM_DUTY_FINANCIAL_YEARS,
+  DEFAULT_EXAM_TYPES,
+  DEFAULT_SERVICE_ROLES,
   decodeExaminationDutyOptions,
+  emptyServiceDetails,
   newDutyEntry,
   restoreExamDutyFormData,
   toExamDutyDraftPayload,
   toExamDutySubmitPayload,
   validateExaminationDutyRows,
+  validateExaminationDutyServiceDetails,
   type ExaminationDutyEntry,
+  type ExaminationDutyServiceDetails,
 } from './persistence';
 
 type StepNumber = 1 | 2 | 3 | 4;
@@ -81,6 +92,8 @@ export function ExaminationDutyClaimPage() {
   const [personalOverrides, setPersonalOverrides] = useState<
     Partial<PersonalInfo>
   >({});
+  const [serviceDetails, setServiceDetails] =
+    useState<ExaminationDutyServiceDetails>(emptyServiceDetails);
   const [duties, setDuties] = useState<ExaminationDutyEntry[]>([
     newDutyEntry(1),
   ]);
@@ -98,6 +111,7 @@ export function ExaminationDutyClaimPage() {
   const [declarationAccepted, setDeclarationAccepted] = useState(false);
   const [comments, setComments] = useState('');
   const [personalAttempted, setPersonalAttempted] = useState(false);
+  const [serviceAttempted, setServiceAttempted] = useState(false);
   const [dutyError, setDutyError] = useState('');
   const [draftBusy, setDraftBusy] = useState(Boolean(validQueryDraftId));
   const [draftError, setDraftError] = useState(
@@ -123,10 +137,50 @@ export function ExaminationDutyClaimPage() {
   const designations = options?.designations ?? DEFAULT_DESIGNATIONS;
   const departments = options?.departments ?? DEFAULT_DEPARTMENTS;
   const staffMembers = options?.staffMembers ?? DEFAULT_STAFF_MEMBERS;
+  const financialYears =
+    options?.financialYears ?? DEFAULT_EXAM_DUTY_FINANCIAL_YEARS;
+  const examTypes = options?.examTypes ?? DEFAULT_EXAM_TYPES;
+  const serviceRoles = options?.serviceRoles ?? DEFAULT_SERVICE_ROLES;
   const dutyTypes = options?.dutyTypes ?? DEFAULT_DUTY_TYPES;
   const documentCategories =
     options?.documentCategories ?? DEFAULT_EXAM_DUTY_DOCUMENT_CATEGORIES;
   const allowedDocCategoryValues = documentCategories.map((c) => c.value);
+  const financialYearOptions = [
+    ...financialYears.map((year) => ({ value: year, label: year })),
+    ...(serviceDetails.financialYear &&
+    !financialYears.includes(serviceDetails.financialYear)
+      ? [
+          {
+            value: serviceDetails.financialYear,
+            label: serviceDetails.financialYear,
+          },
+        ]
+      : []),
+  ];
+  const examinationOptions = [
+    ...examTypes.map((type) => ({ value: type, label: type })),
+    ...(serviceDetails.examination &&
+    !examTypes.includes(serviceDetails.examination)
+      ? [
+          {
+            value: serviceDetails.examination,
+            label: serviceDetails.examination,
+          },
+        ]
+      : []),
+  ];
+  const serviceRoleOptions = [
+    ...serviceRoles.map((role) => ({ value: role, label: role })),
+    ...(serviceDetails.dutyPerformed &&
+    !serviceRoles.includes(serviceDetails.dutyPerformed)
+      ? [
+          {
+            value: serviceDetails.dutyPerformed,
+            label: serviceDetails.dutyPerformed,
+          },
+        ]
+      : []),
+  ];
 
   const loadedProfile = profile.data;
   const personal: PersonalInfo = {
@@ -145,6 +199,9 @@ export function ExaminationDutyClaimPage() {
       '',
     staffId: personalOverrides.staffId ?? loadedProfile?.staffId ?? '',
     referenceTitle: personalOverrides.referenceTitle ?? '',
+    ...(personalOverrides.address !== undefined
+      ? { address: personalOverrides.address }
+      : {}),
   };
 
   useEffect(() => {
@@ -170,6 +227,7 @@ export function ExaminationDutyClaimPage() {
         if (!active) return;
         const restored = restoreExamDutyFormData(claim.formData);
         setPersonalOverrides(restored.personal);
+        setServiceDetails(restored.serviceDetails);
         setDuties(restored.duties);
         nextDutyId.current = restored.duties.length + 1;
         setUploadedDocuments(restored.uploadedDocuments);
@@ -226,8 +284,39 @@ export function ExaminationDutyClaimPage() {
         : undefined,
   };
 
+  const serviceErrors = {
+    financialYear:
+      serviceAttempted && !serviceDetails.financialYear.trim()
+        ? 'Enter the financial year.'
+        : undefined,
+    position:
+      serviceAttempted && !serviceDetails.position.trim()
+        ? 'Enter the position.'
+        : undefined,
+    examination:
+      serviceAttempted && !serviceDetails.examination.trim()
+        ? 'Enter the examination.'
+        : undefined,
+    examinationCentreHall:
+      serviceAttempted && !serviceDetails.examinationCentreHall.trim()
+        ? 'Enter the examination centre / hall.'
+        : undefined,
+    dutyPerformed:
+      serviceAttempted && !serviceDetails.dutyPerformed.trim()
+        ? 'Enter the examination duty performed.'
+        : undefined,
+  };
+
   function changePersonal(key: keyof PersonalInfo, value: string) {
     setPersonalOverrides((current) => ({ ...current, [key]: value }));
+    setDeclarationAccepted(false);
+  }
+
+  function changeServiceDetail(
+    key: keyof ExaminationDutyServiceDetails,
+    value: string,
+  ) {
+    setServiceDetails((current) => ({ ...current, [key]: value }));
     setDeclarationAccepted(false);
   }
 
@@ -354,6 +443,34 @@ export function ExaminationDutyClaimPage() {
       }
     }
     if (step === 2) {
+      setServiceAttempted(true);
+      const firstMissingService = [
+        {
+          id: 'examination-duty-financial-year',
+          value: serviceDetails.financialYear,
+        },
+        {
+          id: 'examination-duty-position',
+          value: serviceDetails.position,
+        },
+        {
+          id: 'examination-duty-examination',
+          value: serviceDetails.examination,
+        },
+        {
+          id: 'examination-duty-centre-hall',
+          value: serviceDetails.examinationCentreHall,
+        },
+        {
+          id: 'examination-duty-performed',
+          value: serviceDetails.dutyPerformed,
+        },
+      ].find(({ value }) => !value.trim());
+      if (firstMissingService) {
+        document.getElementById(firstMissingService.id)?.focus();
+        return;
+      }
+
       const validationMessage = validateExaminationDutyRows(duties);
       if (validationMessage) {
         setDutyError(validationMessage);
@@ -376,6 +493,7 @@ export function ExaminationDutyClaimPage() {
     try {
       payload = toExamDutyDraftPayload({
         personal,
+        serviceDetails,
         duties,
         uploadedDocuments,
         pendingLocalCount: localDocuments.length,
@@ -418,6 +536,7 @@ export function ExaminationDutyClaimPage() {
     if (!session.client || submitLock.current || submitBusy) return;
     setSubmitError('');
     setPersonalAttempted(true);
+    setServiceAttempted(true);
     if (
       !personal.fullName.trim() ||
       !personal.designation.trim() ||
@@ -430,10 +549,17 @@ export function ExaminationDutyClaimPage() {
       return;
     }
 
+    const serviceError = validateExaminationDutyServiceDetails(serviceDetails);
+    if (serviceError) {
+      setSubmitError(serviceError);
+      return;
+    }
+
     let payload;
     try {
       payload = toExamDutySubmitPayload({
         personal,
+        serviceDetails,
         duties,
         uploadedDocuments,
         pendingLocalCount: localDocuments.length,
@@ -561,229 +687,326 @@ export function ExaminationDutyClaimPage() {
           departments={departments}
           staffMembers={staffMembers}
           onChange={changePersonal}
+          showAddress
           referenceTitlePlaceholder="e.g., Semester 5 Exam Invigilation"
           nextStepsSummary="Step 2: Duty and payment details · Step 3: Supporting documents · Step 4: Review and submit"
         />
       )}
 
       {step === 2 && (
-        <Card className="space-y-5">
-          <div className="space-y-2">
-            <h2 className="text-xl font-bold text-brand">
-              Examination Duty Particulars
-            </h2>
-            <p className="text-sm text-muted">
-              Enter one duty per row with start and end times. The backend
-              verifies time ranges and computes the authoritative total on save
-              and submit.
-            </p>
-          </div>
-          {dutyError && (
-            <Alert title="Check duty entries" tone="danger" urgent>
-              <p>{dutyError}</p>
-            </Alert>
-          )}
-          <Table caption="Examination duty entries">
-            <thead className="hidden md:table-header-group">
-              <tr>
-                <TableHead rowSpan={2} className="md:w-32 md:align-middle">
-                  Date
-                </TableHead>
-                <TableHead colSpan={3} scope="colgroup" className="text-center">
-                  Examination duty / time
-                </TableHead>
-                <TableHead className="text-center">Payment amount</TableHead>
-                <TableHead rowSpan={2} className="md:w-40 md:align-middle">
-                  Duty type
-                </TableHead>
-                <TableHead rowSpan={2} className="md:w-44 md:align-middle">
-                  Remarks / reference
-                </TableHead>
-                <TableHead rowSpan={2} className="md:w-14 md:align-middle">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </tr>
-              <tr>
-                <TableHead className="md:w-40">Duty</TableHead>
-                <TableHead className="md:w-24">Start</TableHead>
-                <TableHead className="md:w-24">End</TableHead>
-                <TableHead className="md:w-32">LKR</TableHead>
-              </tr>
-            </thead>
-            <tbody className="block space-y-3 md:table-row-group md:space-y-0">
-              {duties.map((duty, index) => (
-                <tr
-                  key={duty.id}
-                  className="block rounded-control bg-canvas p-3 md:table-row md:bg-transparent md:p-0"
-                >
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`duty-date-${duty.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Date for duty entry {index + 1}
-                    </label>
-                    <input
-                      id={`duty-date-${duty.id}`}
-                      type="date"
-                      value={duty.date}
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeDuty(duty.id, 'date', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`duty-description-${duty.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Examination duty for entry {index + 1}
-                    </label>
-                    <input
-                      id={`duty-description-${duty.id}`}
-                      type="text"
-                      value={duty.duty}
-                      placeholder="Enter duty"
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeDuty(duty.id, 'duty', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`duty-start-${duty.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Start time for duty entry {index + 1}
-                    </label>
-                    <input
-                      id={`duty-start-${duty.id}`}
-                      type="time"
-                      value={duty.startTime}
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeDuty(duty.id, 'startTime', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`duty-end-${duty.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      End time for duty entry {index + 1}
-                    </label>
-                    <input
-                      id={`duty-end-${duty.id}`}
-                      type="time"
-                      value={duty.endTime}
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeDuty(duty.id, 'endTime', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`duty-amount-${duty.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Payment amount in LKR for duty entry {index + 1}
-                    </label>
-                    <input
-                      id={`duty-amount-${duty.id}`}
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={duty.amount}
-                      placeholder="0.00"
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeDuty(duty.id, 'amount', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`duty-type-${duty.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Duty type for entry {index + 1}
-                    </label>
-                    <select
-                      id={`duty-type-${duty.id}`}
-                      value={duty.dutyType}
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeDuty(duty.id, 'dutyType', event.target.value)
-                      }
-                    >
-                      <option value="">Select duty type</option>
-                      {dutyTypes.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                      {duty.dutyType && !dutyTypes.includes(duty.dutyType) && (
-                        <option value={duty.dutyType}>{duty.dutyType}</option>
-                      )}
-                    </select>
-                  </TableCell>
-                  <TableCell className="block p-2 md:table-cell">
-                    <label
-                      htmlFor={`duty-remarks-${duty.id}`}
-                      className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
-                    >
-                      Remarks or reference for duty entry {index + 1}
-                    </label>
-                    <input
-                      id={`duty-remarks-${duty.id}`}
-                      type="text"
-                      value={duty.remarks}
-                      placeholder="Optional remarks"
-                      className="field-control min-w-0 text-sm"
-                      onChange={(event) =>
-                        changeDuty(duty.id, 'remarks', event.target.value)
-                      }
-                    />
-                  </TableCell>
-                  <TableCell className="flex justify-end p-2 md:table-cell md:text-center">
-                    <Button
-                      variant="ghost"
-                      className="min-h-10 px-2 text-danger"
-                      aria-label={`Remove duty entry ${index + 1}`}
-                      onClick={() => removeDuty(duty.id)}
-                    >
-                      ×
-                    </Button>
-                  </TableCell>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              variant="primary"
-              className="min-h-9 px-3 py-2 text-xs"
-              onClick={addDuty}
-            >
-              + Add duty row
-            </Button>
-            <div className="flex min-h-14 items-center justify-between gap-5 rounded-control bg-success-subtle px-4 py-3 text-success-ink sm:min-w-80">
-              <span className="text-xs font-bold uppercase tracking-wide">
-                Claimed total (entry sum)
-              </span>
-              <output
-                aria-live="polite"
-                className="text-lg font-bold tabular-nums"
-              >
-                {formatLkrCents(totalCents)}
-              </output>
+        <Card className="space-y-8">
+          <fieldset className="min-w-0">
+            <legend className="text-xl font-bold text-brand">
+              Examination Service Details
+            </legend>
+            <div className="mt-2 space-y-5">
+              <p className="text-sm text-muted">
+                Enter the financial year, position, and examination service
+                record (Hall Supervisor, Invigilator, Hall Attendant, Laboratory
+                Technician, Laboratory Attendant, or Laboratory Labourer).
+              </p>
+              <div className="grid gap-5 md:grid-cols-2">
+                <SelectableInput
+                  id="examination-duty-financial-year"
+                  label="Financial year"
+                  required
+                  maxLength={50}
+                  value={serviceDetails.financialYear}
+                  options={financialYearOptions}
+                  placeholder="Select or enter financial year (e.g., 2026)"
+                  {...(serviceErrors.financialYear
+                    ? { error: serviceErrors.financialYear }
+                    : {})}
+                  onChange={(val) => changeServiceDetail('financialYear', val)}
+                />
+                <Input
+                  id="examination-duty-position"
+                  label="Position"
+                  required
+                  maxLength={150}
+                  placeholder="e.g., Senior Lecturer, Technical Officer, Assistant Manager"
+                  value={serviceDetails.position}
+                  {...(serviceErrors.position
+                    ? { error: serviceErrors.position }
+                    : {})}
+                  onChange={(event) =>
+                    changeServiceDetail('position', event.target.value)
+                  }
+                />
+                <div className="md:col-span-2">
+                  <SelectableInput
+                    id="examination-duty-examination"
+                    label="Examination"
+                    required
+                    maxLength={200}
+                    value={serviceDetails.examination}
+                    options={examinationOptions}
+                    placeholder="Select or enter examination (e.g., End Semester Examination — Semester 5)"
+                    {...(serviceErrors.examination
+                      ? { error: serviceErrors.examination }
+                      : {})}
+                    onChange={(val) => changeServiceDetail('examination', val)}
+                  />
+                </div>
+                <Input
+                  id="examination-duty-centre-hall"
+                  label="Examination centre / hall"
+                  required
+                  maxLength={200}
+                  placeholder="e.g., Faculty of Engineering — Hall A"
+                  value={serviceDetails.examinationCentreHall}
+                  {...(serviceErrors.examinationCentreHall
+                    ? { error: serviceErrors.examinationCentreHall }
+                    : {})}
+                  onChange={(event) =>
+                    changeServiceDetail(
+                      'examinationCentreHall',
+                      event.target.value,
+                    )
+                  }
+                />
+                <SelectableInput
+                  id="examination-duty-performed"
+                  label="Examination duty performed"
+                  required
+                  maxLength={200}
+                  value={serviceDetails.dutyPerformed}
+                  options={serviceRoleOptions}
+                  placeholder="Select or enter examination duty performed"
+                  {...(serviceErrors.dutyPerformed
+                    ? { error: serviceErrors.dutyPerformed }
+                    : {})}
+                  onChange={(val) => changeServiceDetail('dutyPerformed', val)}
+                />
+              </div>
             </div>
-          </div>
+          </fieldset>
+
+          <section className="space-y-5 border-t border-border pt-6">
+            <div className="space-y-2">
+              <h2 className="text-xl font-bold text-brand">
+                Examination Duty Particulars
+              </h2>
+              <p className="text-sm text-muted">
+                Enter one duty per row with start and end times. The backend
+                verifies time ranges and computes the authoritative total on
+                save and submit.
+              </p>
+            </div>
+            {dutyError && (
+              <Alert title="Check duty entries" tone="danger" urgent>
+                <p>{dutyError}</p>
+              </Alert>
+            )}
+            <Table caption="Examination duty entries">
+              <thead className="hidden md:table-header-group">
+                <tr>
+                  <TableHead rowSpan={2} className="md:w-32 md:align-middle">
+                    Date
+                  </TableHead>
+                  <TableHead
+                    colSpan={3}
+                    scope="colgroup"
+                    className="text-center"
+                  >
+                    Examination duty / time
+                  </TableHead>
+                  <TableHead className="text-center">Payment amount</TableHead>
+                  <TableHead rowSpan={2} className="md:w-40 md:align-middle">
+                    Duty type
+                  </TableHead>
+                  <TableHead rowSpan={2} className="md:w-44 md:align-middle">
+                    Remarks / reference
+                  </TableHead>
+                  <TableHead rowSpan={2} className="md:w-14 md:align-middle">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </tr>
+                <tr>
+                  <TableHead className="md:w-40">Duty</TableHead>
+                  <TableHead className="md:w-24">Start</TableHead>
+                  <TableHead className="md:w-24">End</TableHead>
+                  <TableHead className="md:w-32">LKR</TableHead>
+                </tr>
+              </thead>
+              <tbody className="block space-y-3 md:table-row-group md:space-y-0">
+                {duties.map((duty, index) => (
+                  <tr
+                    key={duty.id}
+                    className="block rounded-control bg-canvas p-3 md:table-row md:bg-transparent md:p-0"
+                  >
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`duty-date-${duty.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Date for duty entry {index + 1}
+                      </label>
+                      <input
+                        id={`duty-date-${duty.id}`}
+                        type="date"
+                        value={duty.date}
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeDuty(duty.id, 'date', event.target.value)
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`duty-description-${duty.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Examination duty for entry {index + 1}
+                      </label>
+                      <input
+                        id={`duty-description-${duty.id}`}
+                        type="text"
+                        value={duty.duty}
+                        placeholder="Enter duty"
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeDuty(duty.id, 'duty', event.target.value)
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`duty-start-${duty.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Start time for duty entry {index + 1}
+                      </label>
+                      <input
+                        id={`duty-start-${duty.id}`}
+                        type="time"
+                        value={duty.startTime}
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeDuty(duty.id, 'startTime', event.target.value)
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`duty-end-${duty.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        End time for duty entry {index + 1}
+                      </label>
+                      <input
+                        id={`duty-end-${duty.id}`}
+                        type="time"
+                        value={duty.endTime}
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeDuty(duty.id, 'endTime', event.target.value)
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`duty-amount-${duty.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Payment amount in LKR for duty entry {index + 1}
+                      </label>
+                      <input
+                        id={`duty-amount-${duty.id}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputMode="decimal"
+                        value={duty.amount}
+                        placeholder="0.00"
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeDuty(duty.id, 'amount', event.target.value)
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`duty-type-${duty.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Duty type for entry {index + 1}
+                      </label>
+                      <select
+                        id={`duty-type-${duty.id}`}
+                        value={duty.dutyType}
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeDuty(duty.id, 'dutyType', event.target.value)
+                        }
+                      >
+                        <option value="">Select duty type</option>
+                        {dutyTypes.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                        {duty.dutyType &&
+                          !dutyTypes.includes(duty.dutyType) && (
+                            <option value={duty.dutyType}>
+                              {duty.dutyType}
+                            </option>
+                          )}
+                      </select>
+                    </TableCell>
+                    <TableCell className="block p-2 md:table-cell">
+                      <label
+                        htmlFor={`duty-remarks-${duty.id}`}
+                        className="mb-2 block text-xs font-semibold text-ink md:sr-only md:mb-0"
+                      >
+                        Remarks or reference for duty entry {index + 1}
+                      </label>
+                      <input
+                        id={`duty-remarks-${duty.id}`}
+                        type="text"
+                        value={duty.remarks}
+                        placeholder="Optional remarks"
+                        className="field-control min-w-0 text-sm"
+                        onChange={(event) =>
+                          changeDuty(duty.id, 'remarks', event.target.value)
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="flex justify-end p-2 md:table-cell md:text-center">
+                      <Button
+                        variant="ghost"
+                        className="min-h-10 px-2 text-danger"
+                        aria-label={`Remove duty entry ${index + 1}`}
+                        onClick={() => removeDuty(duty.id)}
+                      >
+                        ×
+                      </Button>
+                    </TableCell>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <Button
+                variant="primary"
+                className="min-h-9 px-3 py-2 text-xs"
+                onClick={addDuty}
+              >
+                + Add duty row
+              </Button>
+              <div className="flex min-h-14 items-center justify-between gap-5 rounded-control bg-success-subtle px-4 py-3 text-success-ink sm:min-w-80">
+                <span className="text-xs font-bold uppercase tracking-wide">
+                  Claimed total (entry sum)
+                </span>
+                <output
+                  aria-live="polite"
+                  className="text-lg font-bold tabular-nums"
+                >
+                  {formatLkrCents(totalCents)}
+                </output>
+              </div>
+            </div>
+          </section>
         </Card>
       )}
 
@@ -826,6 +1049,9 @@ export function ExaminationDutyClaimPage() {
               <SummaryValue label="Designation" value={personal.designation} />
               <SummaryValue label="Department" value={personal.department} />
               <SummaryValue label="Staff ID" value={personal.staffId} />
+              {personal.address && (
+                <SummaryValue label="Address" value={personal.address} />
+              )}
               <SummaryValue
                 label="My Reference Title"
                 value={personal.referenceTitle}
@@ -834,35 +1060,58 @@ export function ExaminationDutyClaimPage() {
           </Card>
           <Card className="space-y-4">
             <SectionHeading number={2}>Duty / Payment Details</SectionHeading>
-            <p className="text-sm">
-              Duty entries: {duties.length} <span aria-hidden="true">·</span>{' '}
-              Claimed total (entry sum):{' '}
-              <strong>{formatLkrCents(totalCents)}</strong>
-            </p>
-            <ul className="space-y-2 text-sm">
-              {duties.map((duty, index) => (
-                <li
-                  key={duty.id}
-                  className="break-words border-t border-border pt-2"
-                >
-                  <span className="font-semibold">Entry {index + 1}</span>
-                  {' · '}
-                  {duty.date || 'Date not entered'}
-                  {' · '}
-                  {duty.duty || 'Duty not entered'}
-                  {' · '}
-                  {duty.startTime || 'Start not entered'}–
-                  {duty.endTime || 'End not entered'}
-                  {' · '}
-                  {duty.amount
-                    ? formatLkrCents(amountInCents(duty.amount))
-                    : 'Amount not entered'}
-                  {' · '}
-                  {duty.dutyType || 'Duty type not entered'}
-                  {duty.remarks ? ` · ${duty.remarks}` : ''}
-                </li>
-              ))}
-            </ul>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+              <SummaryValue
+                label="Financial year"
+                value={serviceDetails.financialYear}
+              />
+              <SummaryValue label="Position" value={serviceDetails.position} />
+              <div className="min-w-0 sm:col-span-2">
+                <dt className="text-sm text-muted">Examination</dt>
+                <dd className="mt-1 break-words text-ink">
+                  {serviceDetails.examination || 'Not provided'}
+                </dd>
+              </div>
+              <SummaryValue
+                label="Examination centre / hall"
+                value={serviceDetails.examinationCentreHall}
+              />
+              <SummaryValue
+                label="Examination duty performed"
+                value={serviceDetails.dutyPerformed}
+              />
+            </dl>
+            <div className="space-y-3 border-t border-border pt-4">
+              <p className="text-sm">
+                Duty entries: {duties.length} <span aria-hidden="true">·</span>{' '}
+                Claimed total (entry sum):{' '}
+                <strong>{formatLkrCents(totalCents)}</strong>
+              </p>
+              <ul className="space-y-2 text-sm">
+                {duties.map((duty, index) => (
+                  <li
+                    key={duty.id}
+                    className="break-words border-t border-border pt-2"
+                  >
+                    <span className="font-semibold">Entry {index + 1}</span>
+                    {' · '}
+                    {duty.date || 'Date not entered'}
+                    {' · '}
+                    {duty.duty || 'Duty not entered'}
+                    {' · '}
+                    {duty.startTime || 'Start not entered'}–
+                    {duty.endTime || 'End not entered'}
+                    {' · '}
+                    {duty.amount
+                      ? formatLkrCents(amountInCents(duty.amount))
+                      : 'Amount not entered'}
+                    {' · '}
+                    {duty.dutyType || 'Duty type not entered'}
+                    {duty.remarks ? ` · ${duty.remarks}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </Card>
           <Card className="space-y-4">
             <SectionHeading number={3}>Supporting Documents</SectionHeading>

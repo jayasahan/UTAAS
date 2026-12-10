@@ -84,11 +84,15 @@ describe('academic dropdown contracts', () => {
       academicYear: '2024/2025',
       semester: 'Semester 5',
       degreeProgramme: 'BSc',
-      courseCode: 'EC5060',
-      courseTitle: 'Older title',
+      courseCode: '',
+      courseTitle: '',
       examType: 'Final',
       examinerRole: 'First Examiner',
     };
+    form.papers[0]!.semester = 'Semester 5';
+    form.papers[0]!.courseCode = 'EC5060';
+    form.papers[0]!.courseTitle = 'Older title';
+    form.papers[0]!.title = 'EC5060 — Older title';
     form.papers[0]!.durationHours = '9';
     const before = structuredClone(form);
     const data = decodeAcademicOptions(academicOptionsFixture);
@@ -99,7 +103,7 @@ describe('academic dropdown contracts', () => {
       courseMessage: '',
     });
     expect(errors.map((error) => error.field)).toEqual([
-      'courseTitle',
+      'paper-1-title',
       'paper-1-durationHours',
     ]);
     expect(form).toEqual(before);

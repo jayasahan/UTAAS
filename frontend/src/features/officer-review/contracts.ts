@@ -17,6 +17,7 @@ export interface ReviewPersonalInfo {
   designation: string | null;
   department: string | null;
   staffId: string | null;
+  address: string | null;
   referenceTitle: string | null;
 }
 
@@ -31,6 +32,8 @@ export interface ReviewAcademicInfo {
 }
 
 export interface ReviewPaperRow {
+  semester?: string | null;
+  courseCode?: string | null;
   title: string | null;
   durationHours: number | null;
   settingCount: number | null;
@@ -40,6 +43,22 @@ export interface ReviewPaperRow {
   secondMarkingCount: number | null;
   assessmentUnit: 'hours' | 'candidates' | null;
   assessmentQuantity: number | null;
+}
+
+export interface ReviewVoucherDetails {
+  financialYear: string | null;
+  programme: string | null;
+  expenditureItem: string | null;
+  project: string | null;
+  description: string | null;
+}
+
+export interface ReviewExamDutyServiceDetails {
+  financialYear: string | null;
+  position: string | null;
+  examination: string | null;
+  examinationCentreHall: string | null;
+  dutyPerformed: string | null;
 }
 
 export interface ReviewExpenseRow {
@@ -91,6 +110,8 @@ export interface OfficerClaimReview {
   totalAmount: number;
   personal: ReviewPersonalInfo;
   academic: ReviewAcademicInfo;
+  voucherDetails: ReviewVoucherDetails;
+  serviceDetails: ReviewExamDutyServiceDetails;
   papers: ReviewPaperRow[];
   expenses: ReviewExpenseRow[];
   duties: ReviewDutyRow[];
@@ -109,6 +130,7 @@ const personalKeys = [
   'designation',
   'department',
   'staffId',
+  'address',
   'referenceTitle',
 ] as const;
 const academicKeys = [
@@ -119,6 +141,20 @@ const academicKeys = [
   'courseTitle',
   'examType',
   'examinerRole',
+] as const;
+const voucherDetailKeys = [
+  'financialYear',
+  'programme',
+  'expenditureItem',
+  'project',
+  'description',
+] as const;
+const serviceDetailKeys = [
+  'financialYear',
+  'position',
+  'examination',
+  'examinationCentreHall',
+  'dutyPerformed',
 ] as const;
 
 function optionalText(value: unknown): string | null {
@@ -157,6 +193,8 @@ function decodePaper(value: unknown): ReviewPaperRow {
   )
     throw new Error('Invalid assessment unit');
   return {
+    semester: optionalText(row.semester),
+    courseCode: optionalText(row.courseCode),
     title: optionalText(row.title),
     durationHours: optionalNumber(row.durationHours),
     settingCount: optionalNumber(row.settingCount),
@@ -273,6 +311,8 @@ export function decodeOfficerClaimReview(
   const formData = record(detail.formData);
   const personal = optionalRecord(formData.personal);
   const academic = optionalRecord(formData.metadata ?? formData.academic);
+  const voucherDetails = optionalRecord(formData.voucherDetails);
+  const serviceDetails = optionalRecord(formData.serviceDetails);
   const paperValues = formData.papers == null ? [] : formData.papers;
   if (!Array.isArray(paperValues)) throw new Error('Invalid paper rows');
   const expenseValues = formData.expenses == null ? [] : formData.expenses;
@@ -299,6 +339,8 @@ export function decodeOfficerClaimReview(
     totalAmount: detail.totalAmount,
     personal: mapStrings(personal, personalKeys),
     academic: mapStrings(academic, academicKeys),
+    voucherDetails: mapStrings(voucherDetails, voucherDetailKeys),
+    serviceDetails: mapStrings(serviceDetails, serviceDetailKeys),
     papers: paperValues.map(decodePaper),
     expenses: expenseValues.map(decodeExpense),
     duties: dutyValues.map(decodeDuty),

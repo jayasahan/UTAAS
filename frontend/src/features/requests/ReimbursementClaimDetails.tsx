@@ -1,5 +1,7 @@
 import { Card } from '../../components/common/Card';
 import { Table, TableCell, TableHead } from '../../components/common/Table';
+import { restoreExamDutyServiceDetails } from '../examination-duty/persistence';
+import { restoreGeneralVoucherDetails } from '../general-reimbursement/persistence';
 import {
   formatLkrAmount,
   restorePersonalInfo,
@@ -106,6 +108,32 @@ export function ReimbursementClaimDetails({
   requestType: string | null;
 }) {
   const personal = restorePersonalInfo(formData);
+  const voucherDetails =
+    kind === 'general-reimbursement'
+      ? restoreGeneralVoucherDetails(formData)
+      : null;
+  const voucherFields = voucherDetails
+    ? [
+        ['Financial year', voucherDetails.financialYear],
+        ['Programme', voucherDetails.programme],
+        ['Expenditure item', voucherDetails.expenditureItem],
+        ['Project', voucherDetails.project],
+        ['Description', voucherDetails.description],
+      ].filter(([, value]) => Boolean(value))
+    : [];
+  const serviceDetails =
+    kind === 'examination-duty'
+      ? restoreExamDutyServiceDetails(formData)
+      : null;
+  const serviceFields = serviceDetails
+    ? [
+        ['Financial year', serviceDetails.financialYear],
+        ['Position', serviceDetails.position],
+        ['Examination', serviceDetails.examination],
+        ['Examination centre / hall', serviceDetails.examinationCentreHall],
+        ['Examination duty performed', serviceDetails.dutyPerformed],
+      ].filter(([, value]) => Boolean(value))
+    : [];
   const expenses =
     kind === 'general-reimbursement' ? readExpenseRows(formData) : [];
   const duties = kind === 'examination-duty' ? readDutyRows(formData) : [];
@@ -117,6 +145,7 @@ export function ReimbursementClaimDetails({
     ['Designation', personal.designation],
     ['Department', personal.department],
     ['Staff ID', personal.staffId],
+    ...(personal.address ? ([['Address', personal.address]] as const) : []),
     ...(personal.referenceTitle
       ? ([['Reference title', personal.referenceTitle]] as const)
       : []),
@@ -154,6 +183,21 @@ export function ReimbursementClaimDetails({
       {kind === 'general-reimbursement' && (
         <Card className="space-y-4">
           <h2 className="text-lg font-bold text-brand">Expense particulars</h2>
+          {voucherFields.length > 0 && (
+            <dl className="grid min-w-0 gap-4 border-b border-border pb-4 sm:grid-cols-2">
+              {voucherFields.map(([label, value]) => (
+                <div
+                  key={label}
+                  className={`min-w-0 [overflow-wrap:anywhere]${label === 'Description' ? ' sm:col-span-2' : ''}`}
+                >
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="whitespace-pre-wrap font-semibold text-ink">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {expenses.length === 0 ? (
             <p className="text-sm text-muted">No expense entries recorded.</p>
           ) : (
@@ -190,6 +234,19 @@ export function ReimbursementClaimDetails({
           <h2 className="text-lg font-bold text-brand">
             Examination duty particulars
           </h2>
+          {serviceFields.length > 0 && (
+            <dl className="grid min-w-0 gap-4 border-b border-border pb-4 sm:grid-cols-2">
+              {serviceFields.map(([label, value]) => (
+                <div
+                  key={label}
+                  className={`min-w-0 [overflow-wrap:anywhere]${label === 'Examination' ? ' sm:col-span-2' : ''}`}
+                >
+                  <dt className="text-sm text-muted">{label}</dt>
+                  <dd className="font-semibold text-ink">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {duties.length === 0 ? (
             <p className="text-sm text-muted">No duty entries recorded.</p>
           ) : (

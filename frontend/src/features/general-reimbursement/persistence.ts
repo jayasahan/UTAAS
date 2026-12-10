@@ -12,6 +12,14 @@ import {
   type SharedDropdownOptions,
 } from '../requests/reimbursementShared';
 
+export interface GeneralVoucherDetails {
+  financialYear: string;
+  programme: string;
+  expenditureItem: string;
+  project: string;
+  description: string;
+}
+
 export interface GeneralExpenseRow {
   id: number;
   date: string;
@@ -22,8 +30,16 @@ export interface GeneralExpenseRow {
 }
 
 export interface GeneralReimbursementOptions extends SharedDropdownOptions {
+  financialYears: string[];
   expenseCategories: string[];
 }
+
+export const DEFAULT_FINANCIAL_YEARS: readonly string[] = [
+  '2026',
+  '2025',
+  '2024',
+  '2023',
+];
 
 export const DEFAULT_EXPENSE_CATEGORIES: readonly string[] = [
   'Travel & Subsistence',
@@ -42,6 +58,16 @@ export const DEFAULT_GENERAL_DOCUMENT_CATEGORIES: readonly DocumentCategoryOptio
     { value: 'BANK_SLIP', label: 'Bank Deposit / Transfer Slip' },
     { value: 'OTHER', label: 'Other Supporting Evidence' },
   ];
+
+export function emptyVoucherDetails(): GeneralVoucherDetails {
+  return {
+    financialYear: '',
+    programme: '',
+    expenditureItem: '',
+    project: '',
+    description: '',
+  };
+}
 
 export function newExpenseRow(id: number): GeneralExpenseRow {
   return {
@@ -62,6 +88,15 @@ export function decodeGeneralReimbursementOptions(
     data,
     DEFAULT_GENERAL_DOCUMENT_CATEGORIES,
   );
+  const financialYears =
+    Array.isArray(data.financialYears) && data.financialYears.length > 0
+      ? data.financialYears
+          .filter(
+            (entry): entry is string =>
+              typeof entry === 'string' && Boolean(entry.trim()),
+          )
+          .map((entry) => entry.trim())
+      : [...DEFAULT_FINANCIAL_YEARS];
   const expenseCategories =
     Array.isArray(data.expenseCategories) && data.expenseCategories.length > 0
       ? data.expenseCategories
@@ -74,6 +109,7 @@ export function decodeGeneralReimbursementOptions(
 
   return {
     ...shared,
+    financialYears,
     expenseCategories,
   };
 }
@@ -115,8 +151,50 @@ export function validateGeneralExpenseRows(
   return null;
 }
 
+export function validateGeneralVoucherDetails(
+  details: GeneralVoucherDetails,
+): string | null {
+  if (!details.financialYear.trim()) return 'Enter the financial year.';
+  if (!details.programme.trim()) return 'Enter the programme.';
+  if (!details.expenditureItem.trim()) return 'Enter the expenditure item.';
+  if (!details.project.trim()) return 'Enter the project.';
+  if (!details.description.trim()) return 'Enter the claim description.';
+  return null;
+}
+
+function normalizeVoucherDetails(
+  details: GeneralVoucherDetails,
+): GeneralVoucherDetails {
+  return {
+    financialYear: details.financialYear.trim(),
+    programme: details.programme.trim(),
+    expenditureItem: details.expenditureItem.trim(),
+    project: details.project.trim(),
+    description: details.description.trim(),
+  };
+}
+
+export function restoreGeneralVoucherDetails(
+  formData: Record<string, unknown>,
+): GeneralVoucherDetails {
+  const raw =
+    formData.voucherDetails &&
+    typeof formData.voucherDetails === 'object' &&
+    !Array.isArray(formData.voucherDetails)
+      ? (formData.voucherDetails as Record<string, unknown>)
+      : {};
+  return {
+    financialYear: stringOrEmpty(raw.financialYear),
+    programme: stringOrEmpty(raw.programme),
+    expenditureItem: stringOrEmpty(raw.expenditureItem),
+    project: stringOrEmpty(raw.project),
+    description: stringOrEmpty(raw.description),
+  };
+}
+
 export function toGeneralDraftPayload(args: {
   personal: PersonalInfo;
+  voucherDetails: GeneralVoucherDetails;
   expenses: readonly GeneralExpenseRow[];
   uploadedDocuments: readonly PersistedDocument[];
   pendingLocalCount: number;
@@ -152,6 +230,7 @@ export function toGeneralDraftPayload(args: {
 
   return {
     personal: { ...args.personal },
+    voucherDetails: normalizeVoucherDetails(args.voucherDetails),
     expenses,
     supportingDocuments: args.uploadedDocuments.map((doc) => ({
       name: doc.name,
@@ -167,6 +246,7 @@ export function toGeneralDraftPayload(args: {
 
 export function toGeneralSubmitPayload(args: {
   personal: PersonalInfo;
+  voucherDetails: GeneralVoucherDetails;
   expenses: readonly GeneralExpenseRow[];
   uploadedDocuments: readonly PersistedDocument[];
   pendingLocalCount: number;
@@ -183,6 +263,9 @@ export function toGeneralSubmitPayload(args: {
     );
   if (!args.declaration)
     throw new Error('Accept the declaration before submitting.');
+
+  const voucherError = validateGeneralVoucherDetails(args.voucherDetails);
+  if (voucherError) throw new Error(voucherError);
 
   const rowError = validateGeneralExpenseRows(args.expenses);
   if (rowError) throw new Error(rowError);
@@ -205,6 +288,7 @@ export function toGeneralSubmitPayload(args: {
 
   return {
     personal: { ...args.personal },
+    voucherDetails: normalizeVoucherDetails(args.voucherDetails),
     expenses,
     supportingDocuments: args.uploadedDocuments.map((doc) => ({
       name: doc.name,
@@ -222,6 +306,7 @@ export function restoreGeneralFormData(
   allowedDocCategories?: readonly string[],
 ): {
   personal: PersonalInfo;
+  voucherDetails: GeneralVoucherDetails;
   expenses: GeneralExpenseRow[];
   uploadedDocuments: PersistedDocument[];
   declaration: boolean;
@@ -229,6 +314,7 @@ export function restoreGeneralFormData(
   comments: string;
 } {
   const personal = restorePersonalInfo(formData);
+  const voucherDetails = restoreGeneralVoucherDetails(formData);
   const rawExpenses = Array.isArray(formData.expenses) ? formData.expenses : [];
   const expenses: GeneralExpenseRow[] =
     rawExpenses.length > 0
@@ -265,6 +351,7 @@ export function restoreGeneralFormData(
 
   return {
     personal,
+    voucherDetails,
     expenses,
     uploadedDocuments,
     declaration: formData.declaration === true,

@@ -235,8 +235,12 @@ export class PaperMarkingClaimService {
         newStatus: String(savedRequest.status),
         fieldDiff: {
           totalAmount: feeCalculation.totalAmount,
-          courseCode: resolvedMetadata.courseCode || 'N/A',
-          courseTitle: resolvedMetadata.courseTitle || (dto.papers?.[0]?.title) || 'N/A',
+          courseCode: resolvedMetadata.courseCode || dto.papers?.[0]?.courseCode || 'N/A',
+          courseTitle:
+            resolvedMetadata.courseTitle ||
+            dto.papers?.[0]?.courseTitle ||
+            dto.papers?.[0]?.title ||
+            'N/A',
           itemsCount: feeCalculation.items.filter((i) => i.count > 0).length,
           papersCount: dto.papers?.length || 1,
         },

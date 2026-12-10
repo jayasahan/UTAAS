@@ -18,6 +18,7 @@ export interface PersonalInfo {
   department: string;
   staffId: string;
   referenceTitle: string;
+  address?: string;
 }
 
 export interface DocumentCategoryOption {
@@ -311,12 +312,14 @@ export function restorePersonalInfo(
     !Array.isArray(formData.personal)
       ? (formData.personal as Record<string, unknown>)
       : {};
+  const address = stringOrEmpty(personal.address);
   return {
     fullName: stringOrEmpty(personal.fullName),
     designation: stringOrEmpty(personal.designation),
     department: stringOrEmpty(personal.department),
     staffId: stringOrEmpty(personal.staffId),
     referenceTitle: stringOrEmpty(personal.referenceTitle),
+    ...(address ? { address } : {}),
   };
 }
 

@@ -33,6 +33,7 @@ describe('GeneralReimbursementController', () => {
     expect(result.designations.length).toBeGreaterThan(0);
     expect(result.departments.length).toBeGreaterThan(0);
     expect(result.staffMembers.length).toBeGreaterThan(0);
+    expect(result.financialYears.length).toBeGreaterThan(0);
     expect(result.expenseCategories.length).toBeGreaterThan(0);
     expect(result.documentCategories.length).toBeGreaterThan(0);
     expect(result.userDepartmentCode).toBe('EIE');
