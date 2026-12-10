@@ -72,11 +72,15 @@ function endpoint(base: string | undefined, path: string): string {
       path.includes('#')
     )
       throw new Error();
-    const url = new URL(base);
+    const relative = base.startsWith('/') && !base.startsWith('//');
+    const url = relative
+      ? new URL(base, window.location.origin)
+      : new URL(base);
     const local =
       import.meta.env.DEV &&
       ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (
+      (relative && url.origin !== window.location.origin) ||
       url.username ||
       url.password ||
       url.search ||

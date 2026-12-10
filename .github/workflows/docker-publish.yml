@@ -2,17 +2,12 @@ name: Build and Push Docker Images
 
 on:
   push:
-    branches: [ main, mvp ]
+    branches: [ main, dev, mvp ]
     paths:
       - 'backend/**'
       - 'frontend/**'
       - '.github/workflows/docker-publish.yml'
   workflow_dispatch:
-    inputs:
-      vite_api_url:
-        description: 'Frontend VITE_API_URL build argument'
-        required: false
-        default: '/api/v1'
 
 env:
   REGISTRY: ghcr.io
@@ -88,6 +83,6 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           build-args: |
-            VITE_API_URL=${{ inputs.vite_api_url || vars.VITE_API_URL || '/api/v1' }}
+            VITE_API_URL=/api/v1
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

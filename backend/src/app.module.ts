@@ -6,6 +6,7 @@ import { DatabaseModule } from './database/database.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { AdminModule } from './modules/admin/admin.module';
+import { InitialDemoSchema1786300000000 } from './database/migrations/InitialDemoSchema1786300000000';
 
 @Module({
   imports: [
@@ -20,7 +21,7 @@ import { AdminModule } from './modules/admin/admin.module';
         const databaseUrl = config.get<string>('DATABASE_URL');
         const isProd = config.get<string>('NODE_ENV') === 'production';
         const synchronize =
-          config.get<string>('DB_SYNCHRONIZE') === 'true' || !isProd;
+          !isProd && config.get<string>('DB_SYNCHRONIZE') !== 'false';
         const sslEnabled =
           config.get<string>('DB_SSL') === 'true' ||
           Boolean(databaseUrl && isProd);
@@ -42,6 +43,8 @@ import { AdminModule } from './modules/admin/admin.module';
               }),
           autoLoadEntities: true,
           synchronize,
+          migrations: [InitialDemoSchema1786300000000],
+          migrationsRun: isProd,
           logging: config.get<string>('NODE_ENV') === 'development',
         };
       },
