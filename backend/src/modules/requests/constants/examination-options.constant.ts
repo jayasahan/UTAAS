@@ -8,7 +8,7 @@
 export interface CourseModuleOption {
   code: string;
   title: string;
-  departmentCode: 'COM' | 'CIV' | 'EIE' | 'MEC' | 'ENG';
+  departmentCode: 'CEE' | 'MME' | 'EIE' | 'IS' | 'MENA';
   level: number;
 }
 
@@ -92,24 +92,24 @@ export const DOCUMENT_CATEGORY_OPTIONS = [
 ] as const;
 
 export const ENGINEERING_COURSE_MODULES: CourseModuleOption[] = [
-  // Computer Engineering (COM)
-  { code: 'EC5060', title: 'Software Engineering', departmentCode: 'COM', level: 5 },
-  { code: 'EC5070', title: 'Computer Networks', departmentCode: 'COM', level: 5 },
-  { code: 'EC5080', title: 'Database Systems', departmentCode: 'COM', level: 5 },
-  { code: 'EC6010', title: 'Operating Systems', departmentCode: 'COM', level: 6 },
-  { code: 'EC6020', title: 'Computer Architecture', departmentCode: 'COM', level: 6 },
-  { code: 'EC7010', title: 'Artificial Intelligence & Machine Learning', departmentCode: 'COM', level: 7 },
-  { code: 'EC7020', title: 'Distributed Systems & Cloud Computing', departmentCode: 'COM', level: 7 },
-  { code: 'EC8010', title: 'Cybersecurity & Cryptography', departmentCode: 'COM', level: 8 },
+  // Electrical & Information Engineering (EIE)
+  { code: 'EC5060', title: 'Software Engineering', departmentCode: 'EIE', level: 5 },
+  { code: 'EC5070', title: 'Computer Networks', departmentCode: 'EIE', level: 5 },
+  { code: 'EC5080', title: 'Database Systems', departmentCode: 'EIE', level: 5 },
+  { code: 'EC6010', title: 'Operating Systems', departmentCode: 'EIE', level: 6 },
+  { code: 'EC6020', title: 'Computer Architecture', departmentCode: 'EIE', level: 6 },
+  { code: 'EC7010', title: 'Artificial Intelligence & Machine Learning', departmentCode: 'EIE', level: 7 },
+  { code: 'EC7020', title: 'Distributed Systems & Cloud Computing', departmentCode: 'EIE', level: 7 },
+  { code: 'EC8010', title: 'Cybersecurity & Cryptography', departmentCode: 'EIE', level: 8 },
 
-  // Civil & Environmental Engineering (CIV)
-  { code: 'CE3010', title: 'Structural Analysis I', departmentCode: 'CIV', level: 3 },
-  { code: 'CE3020', title: 'Fluid Mechanics', departmentCode: 'CIV', level: 3 },
-  { code: 'CE4010', title: 'Soil Mechanics & Geotechnical Engineering', departmentCode: 'CIV', level: 4 },
-  { code: 'CE5010', title: 'Transportation Engineering', departmentCode: 'CIV', level: 5 },
-  { code: 'CE5020', title: 'Environmental Engineering', departmentCode: 'CIV', level: 5 },
-  { code: 'CE6010', title: 'Reinforced Concrete Design', departmentCode: 'CIV', level: 6 },
-  { code: 'CE7010', title: 'Hydraulic Engineering & Water Resources', departmentCode: 'CIV', level: 7 },
+  // Civil & Environmental Engineering (CEE)
+  { code: 'CE3010', title: 'Structural Analysis I', departmentCode: 'CEE', level: 3 },
+  { code: 'CE3020', title: 'Fluid Mechanics', departmentCode: 'CEE', level: 3 },
+  { code: 'CE4010', title: 'Soil Mechanics & Geotechnical Engineering', departmentCode: 'CEE', level: 4 },
+  { code: 'CE5010', title: 'Transportation Engineering', departmentCode: 'CEE', level: 5 },
+  { code: 'CE5020', title: 'Environmental Engineering', departmentCode: 'CEE', level: 5 },
+  { code: 'CE6010', title: 'Reinforced Concrete Design', departmentCode: 'CEE', level: 6 },
+  { code: 'CE7010', title: 'Hydraulic Engineering & Water Resources', departmentCode: 'CEE', level: 7 },
 
   // Electrical & Information Engineering (EIE)
   { code: 'EE3010', title: 'Electric Circuit Analysis', departmentCode: 'EIE', level: 3 },
@@ -120,20 +120,20 @@ export const ENGINEERING_COURSE_MODULES: CourseModuleOption[] = [
   { code: 'EE6010', title: 'Digital Signal Processing', departmentCode: 'EIE', level: 6 },
   { code: 'EE7010', title: 'High Voltage Engineering', departmentCode: 'EIE', level: 7 },
 
-  // Mechanical & Manufacturing Engineering (MEC)
-  { code: 'ME3010', title: 'Engineering Thermodynamics', departmentCode: 'MEC', level: 3 },
-  { code: 'ME3020', title: 'Mechanics of Materials', departmentCode: 'MEC', level: 3 },
-  { code: 'ME4010', title: 'Manufacturing Technology', departmentCode: 'MEC', level: 4 },
-  { code: 'ME5010', title: 'Theory of Machines', departmentCode: 'MEC', level: 5 },
-  { code: 'ME5020', title: 'Applied Fluid Dynamics', departmentCode: 'MEC', level: 5 },
-  { code: 'ME6010', title: 'Heat & Mass Transfer', departmentCode: 'MEC', level: 6 },
-  { code: 'ME7010', title: 'Automobile Engineering & Mechatronics', departmentCode: 'MEC', level: 7 },
+  // Mechanical & Manufacturing Engineering (MME)
+  { code: 'ME3010', title: 'Engineering Thermodynamics', departmentCode: 'MME', level: 3 },
+  { code: 'ME3020', title: 'Mechanics of Materials', departmentCode: 'MME', level: 3 },
+  { code: 'ME4010', title: 'Manufacturing Technology', departmentCode: 'MME', level: 4 },
+  { code: 'ME5010', title: 'Theory of Machines', departmentCode: 'MME', level: 5 },
+  { code: 'ME5020', title: 'Applied Fluid Dynamics', departmentCode: 'MME', level: 5 },
+  { code: 'ME6010', title: 'Heat & Mass Transfer', departmentCode: 'MME', level: 6 },
+  { code: 'ME7010', title: 'Automobile Engineering & Mechatronics', departmentCode: 'MME', level: 7 },
 
-  // Common Engineering / Interdisciplinary (ENG)
-  { code: 'IS1010', title: 'Mathematics I for Engineers', departmentCode: 'ENG', level: 1 },
-  { code: 'IS1020', title: 'Engineering Mechanics', departmentCode: 'ENG', level: 1 },
-  { code: 'IS2010', title: 'Mathematics II - Linear Algebra & Calculus', departmentCode: 'ENG', level: 2 },
-  { code: 'IS2020', title: 'Numerical Methods for Engineering', departmentCode: 'ENG', level: 2 },
+  // Interdisciplinary Studies (IS)
+  { code: 'IS1010', title: 'Mathematics I for Engineers', departmentCode: 'IS', level: 1 },
+  { code: 'IS1020', title: 'Engineering Mechanics', departmentCode: 'IS', level: 1 },
+  { code: 'IS2010', title: 'Mathematics II - Linear Algebra & Calculus', departmentCode: 'IS', level: 2 },
+  { code: 'IS2020', title: 'Numerical Methods for Engineering', departmentCode: 'IS', level: 2 },
 ];
 
 export const DESIGNATION_OPTIONS = [

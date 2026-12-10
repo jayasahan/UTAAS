@@ -53,10 +53,6 @@ export class SeedService implements OnApplicationBootstrap {
       { code: 'EIE', name: 'Department of Electrical and Information Engineering' },
       { code: 'IS', name: 'Department of Interdisciplinary Studies' },
       { code: 'MENA', name: 'Department of Marine Engineering and Naval Architecture' },
-      // Legacy code support for backwards-compatibility with initial seeds
-      { code: 'COM', name: 'Department of Computer Engineering' },
-      { code: 'CIV', name: 'Department of Civil and Environmental Engineering' },
-      { code: 'MEC', name: 'Department of Mechanical and Manufacturing Engineering' },
     ];
 
     const result: Record<string, Department> = {};
@@ -68,12 +64,39 @@ export class SeedService implements OnApplicationBootstrap {
       }
       result[dept.code] = dept;
     }
+
+    // Remove any non-Faculty-of-Engineering / legacy departments if running against a real DB
+    if (this.departmentRepo.manager) {
+      const legacyMappings: Array<[string, string]> = [
+        ['COM', 'EIE'],
+        ['CIV', 'CEE'],
+        ['MEC', 'MME'],
+      ];
+      for (const [legacyCode, targetCode] of legacyMappings) {
+        const legacyDept = await this.departmentRepo.findOne({ where: { code: legacyCode } });
+        const targetDept = result[targetCode];
+        if (legacyDept && targetDept) {
+          await this.departmentRepo.manager.query(
+            'UPDATE users SET "departmentId" = $1 WHERE "departmentId" = $2',
+            [targetDept.id, legacyDept.id],
+          );
+          await this.departmentRepo.manager.query(
+            'UPDATE course_modules SET "departmentId" = $1 WHERE "departmentId" = $2',
+            [targetDept.id, legacyDept.id],
+          );
+        }
+      }
+      await this.departmentRepo.manager.query(
+        "DELETE FROM departments WHERE code NOT IN ('CEE', 'MME', 'EIE', 'IS', 'MENA')",
+      );
+    }
+
     return result;
   }
 
   private async seedUsers(departments: Record<string, Department>) {
-    // Security Guard: Never seed default personas or shared default passwords in production
-    if (process.env.NODE_ENV === 'production') {
+    // Security Guard: Never seed default personas or shared default passwords in production unless ALLOW_DEMO_SEED=true
+    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
       this.logger.log('Production environment detected: Skipping automated default test persona and shared password seeding.');
       return;
     }
