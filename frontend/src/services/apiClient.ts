@@ -80,7 +80,12 @@ function endpoint(base: string | undefined, path: string): string {
         base.includes('#')
       )
         throw new Error();
-      return base.replace(/\/$/, '') + path;
+      const relative = base.replace(/\/$/, '') + path;
+      const origin =
+        typeof window !== 'undefined' && window.location?.origin
+          ? window.location.origin
+          : 'http://localhost';
+      return new URL(relative, origin).href;
     }
     const url = new URL(base);
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
