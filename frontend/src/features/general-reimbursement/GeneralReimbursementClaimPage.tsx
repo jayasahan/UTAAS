@@ -73,9 +73,16 @@ export function GeneralReimbursementClaimPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const search = new URLSearchParams(location.search);
-  const queryDraftId = search.get('draftId');
+  const queryCorrectionId = search.get('correctionId');
+  const correctionMode = search.has('correctionId');
+  const validQueryCorrectionId =
+    queryCorrectionId && uuidPattern.test(queryCorrectionId)
+      ? queryCorrectionId
+      : null;
+  const queryDraftId = correctionMode ? null : search.get('draftId');
   const validQueryDraftId =
     queryDraftId && uuidPattern.test(queryDraftId) ? queryDraftId : null;
+  const loadClaimId = validQueryCorrectionId ?? validQueryDraftId;
 
   const profile = useRequestResource(
     session.client ? '/auth/me' : null,
@@ -113,11 +120,13 @@ export function GeneralReimbursementClaimPage() {
   const [voucherAttempted, setVoucherAttempted] = useState(false);
   const [expenseError, setExpenseError] = useState('');
   const [documentError, setDocumentError] = useState('');
-  const [draftBusy, setDraftBusy] = useState(Boolean(validQueryDraftId));
+  const [draftBusy, setDraftBusy] = useState(Boolean(loadClaimId));
   const [draftError, setDraftError] = useState(
-    queryDraftId && !validQueryDraftId
-      ? 'The draft identifier in the URL is invalid.'
-      : '',
+    correctionMode && !validQueryCorrectionId
+      ? 'The correction identifier in the URL is invalid.'
+      : queryDraftId && !validQueryDraftId
+        ? 'The draft identifier in the URL is invalid.'
+        : '',
   );
   const [draftMessage, setDraftMessage] = useState('');
   const [submitBusy, setSubmitBusy] = useState(false);
@@ -177,25 +186,31 @@ export function GeneralReimbursementClaimPage() {
 
   useEffect(() => {
     if (
-      !validQueryDraftId ||
+      !loadClaimId ||
       !session.client ||
-      loadedDraftId.current === validQueryDraftId
+      loadedDraftId.current === loadClaimId
     )
       return;
     let active = true;
     const controller = new AbortController();
-    loadedDraftId.current = validQueryDraftId;
+    loadedDraftId.current = loadClaimId;
     setDraftBusy(true);
     setDraftError('');
 
     void session.client
       .get(
-        `/requests/general-reimbursement/${encodeURIComponent(validQueryDraftId)}`,
+        `/requests/general-reimbursement/${encodeURIComponent(loadClaimId)}`,
         decodePersistedReimbursementClaim,
         controller.signal,
       )
       .then((claim) => {
         if (!active) return;
+        if (correctionMode && claim.status !== 'RETURNED_FOR_CORRECTION') {
+          setDraftError(
+            'Only claims returned for correction can be edited here.',
+          );
+          return;
+        }
         const restored = restoreGeneralFormData(claim.formData);
         setPersonalOverrides(restored.personal);
         setVoucherDetails(restored.voucherDetails);
@@ -210,13 +225,22 @@ export function GeneralReimbursementClaimPage() {
           trackingNumber: claim.trackingNumber,
           totalAmount: claim.totalAmount,
         });
-        setDraftMessage(`Resumed draft ${claim.trackingNumber}.`);
+        setDraftMessage(
+          correctionMode
+            ? `Loaded returned claim ${claim.trackingNumber} for correction.`
+            : `Resumed draft ${claim.trackingNumber}.`,
+        );
       })
       .catch((error: unknown) => {
         if (!active || controller.signal.aborted) return;
         loadedDraftId.current = '';
         setDraftError(
-          apiFailureMessage(error, 'Could not load the saved draft.'),
+          apiFailureMessage(
+            error,
+            correctionMode
+              ? 'Could not load the returned claim.'
+              : 'Could not load the saved draft.',
+          ),
         );
       })
       .finally(() => {
@@ -227,13 +251,13 @@ export function GeneralReimbursementClaimPage() {
       active = false;
       controller.abort();
     };
-  }, [validQueryDraftId, session.client]);
+  }, [loadClaimId, correctionMode, session.client]);
 
   const totalCents = expenses.reduce(
     (sum, row) => sum + amountInCents(row.amount),
     0,
   );
-  const activeDraftId = savedClaim?.id ?? validQueryDraftId ?? undefined;
+  const activeDraftId = savedClaim?.id ?? loadClaimId ?? undefined;
   const canPersist = Boolean(session.client) && !draftBusy;
 
   const personalErrors = {
@@ -516,7 +540,9 @@ export function GeneralReimbursementClaimPage() {
         current.map((doc) => ({ ...doc, attachedToClaim: true })),
       );
       setDraftMessage(
-        `Draft saved (${saved.trackingNumber}) · Server total: ${formatLkrAmount(saved.totalAmount)}`,
+        correctionMode
+          ? `Corrections saved (${saved.trackingNumber}) · Server total: ${formatLkrAmount(saved.totalAmount)}`
+          : `Draft saved (${saved.trackingNumber}) · Server total: ${formatLkrAmount(saved.totalAmount)}`,
       );
     } catch (error: unknown) {
       setDraftError(apiFailureMessage(error, 'Could not save the draft.'));
@@ -567,6 +593,47 @@ export function GeneralReimbursementClaimPage() {
     submitLock.current = true;
     setSubmitBusy(true);
     try {
+      if (correctionMode) {
+        if (!activeDraftId) {
+          setSubmitError('A valid returned claim identifier is required to resubmit.');
+          return;
+        }
+        const draftPayload = toGeneralDraftPayload({
+          personal,
+          voucherDetails,
+          expenses,
+          uploadedDocuments,
+          pendingLocalCount: localDocuments.length,
+          declaration: declarationAccepted,
+          selectedDocumentCategory: selectedCategory,
+          comments,
+        });
+        await session.client.post(
+          '/requests/general-reimbursement/draft',
+          draftPayload,
+          decodePersistedReimbursementClaim,
+          { draftId: activeDraftId },
+        );
+        const resubmitted = await session.client.post(
+          `/requests/${encodeURIComponent(activeDraftId)}/actions`,
+          {
+            action: 'RESUBMIT',
+            ...(comments.trim() ? { comments: comments.trim() } : {}),
+          },
+          decodeSubmittedReimbursementClaim,
+        );
+        navigate(`/requests/${encodeURIComponent(resubmitted.id)}`, {
+          state: {
+            claimKind: 'general-reimbursement',
+            resubmissionConfirmed: {
+              trackingNumber: resubmitted.trackingNumber,
+              totalAmount: resubmitted.totalAmount,
+            },
+          },
+        });
+        return;
+      }
+
       const submitted = await session.client.post(
         '/requests/general-reimbursement/submit',
         payload,
@@ -583,7 +650,14 @@ export function GeneralReimbursementClaimPage() {
         },
       });
     } catch (error: unknown) {
-      setSubmitError(apiFailureMessage(error, 'Could not submit the claim.'));
+      setSubmitError(
+        apiFailureMessage(
+          error,
+          correctionMode
+            ? 'Could not resubmit the claim.'
+            : 'Could not submit the claim.',
+        ),
+      );
     } finally {
       submitLock.current = false;
       setSubmitBusy(false);
@@ -594,14 +668,21 @@ export function GeneralReimbursementClaimPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          to="/requests/new"
+          to={
+            correctionMode && validQueryCorrectionId
+              ? `/requests/${encodeURIComponent(validQueryCorrectionId)}`
+              : '/requests/new'
+          }
           className="inline-block text-sm font-semibold text-action underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
         >
-          ← Choose application type
+          {correctionMode && validQueryCorrectionId
+            ? '← Back to application details'
+            : '← Choose application type'}
         </Link>
         {savedClaim && (
           <p className="text-sm font-semibold text-muted">
-            Draft reference: {savedClaim.trackingNumber}
+            {correctionMode ? 'Correction reference' : 'Draft reference'}:{' '}
+            {savedClaim.trackingNumber}
           </p>
         )}
       </div>
@@ -621,9 +702,13 @@ export function GeneralReimbursementClaimPage() {
         </Alert>
       )}
 
-      {draftBusy && validQueryDraftId && !savedClaim && (
+      {draftBusy && loadClaimId && !savedClaim && (
         <Card>
-          <Skeleton label="Loading saved draft" />
+          <Skeleton
+            label={
+              correctionMode ? 'Loading returned claim' : 'Loading saved draft'
+            }
+          />
         </Card>
       )}
 
@@ -1130,7 +1215,7 @@ export function GeneralReimbursementClaimPage() {
               void saveDraft();
             }}
           >
-            Save draft
+            {correctionMode ? 'Save corrections' : 'Save draft'}
           </Button>
         </div>
         {step < 4 ? (
@@ -1155,7 +1240,9 @@ export function GeneralReimbursementClaimPage() {
               void submitApplication();
             }}
           >
-            Submit Application →
+            {correctionMode
+              ? 'Resubmit Application →'
+              : 'Submit Application →'}
           </Button>
         )}
       </div>

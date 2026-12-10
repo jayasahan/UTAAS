@@ -186,6 +186,53 @@ describe('claim validation and estimates', () => {
       }),
     ).toBeUndefined();
   });
+  it('accepts the real backend getApprovedRates() circular payload', () => {
+    const rates = verifiedRatesFromCircular({
+      circularReference: 'UGC Commission Circulars No. 981, 681, 636',
+      rates: {
+        PAPER_SETTING: {
+          label: 'Setting of Question Papers (UGC 981 - 3 Hr Paper)',
+          unit: 'per paper',
+          rate: 1200,
+        },
+        PAPER_MODERATION: {
+          label: 'Moderation of Question Papers (UGC 981)',
+          unit: 'per paper',
+          rate: 1200,
+        },
+        PAPER_TRANSLATION: {
+          label: 'Translation of Question Papers (N/A for Engineering)',
+          unit: 'per paper',
+          rate: 0,
+        },
+        SCRIPT_MARKING: {
+          label: 'Marking of Degree Answer Scripts (UGC 981)',
+          unit: 'per script',
+          rate: 100,
+        },
+        PRACTICAL_ASSESSMENT: {
+          label: 'Practical / Laboratory Examination Assessment (UGC 981)',
+          unit: 'per script / candidate',
+          rate: 100,
+        },
+        SECOND_MARKING: {
+          label: 'Second Marking / Verification of Answer Scripts (UGC 981)',
+          unit: 'per script',
+          rate: 100,
+        },
+      },
+    });
+    expect(rates).toEqual({
+      circularReference: 'UGC Commission Circulars No. 981, 681, 636',
+      setting: 1200,
+      moderation: 1200,
+      translation: 0,
+      marking: 100,
+      secondMarking: 100,
+      assessmentPerHour: 100,
+      assessmentPerCandidate: 100,
+    });
+  });
   it('validates file types, matching extensions, nonempty content and local size limits', () => {
     expect(
       validateFile(

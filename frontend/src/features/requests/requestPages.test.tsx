@@ -505,4 +505,132 @@ describe('authenticated request pages', () => {
       screen.getByText(/Resume draft · Examination Duty Reimbursement Claim/),
     ).toBeInTheDocument();
   });
+
+  it('shows Edit & resubmit link for returned general reimbursement and examination duty claims', async () => {
+    const grId = '11111111-1111-4111-8111-111111111111';
+    const edId = '22222222-2222-4222-8222-222222222222';
+    const fetcher = vi.fn((input: string | URL | Request) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) {
+        return Promise.resolve(
+          ok({
+            id: 'staff-1',
+            email: 'lecturer@eng.ruh.ac.lk',
+            fullName: 'Dr. Hansana',
+            role: 'LECTURER',
+            staffId: 'ENG/AC/0101',
+            designation: 'Senior Lecturer',
+            departmentCode: 'EIE',
+          }),
+        );
+      }
+      if (url.endsWith(`/requests/paper-marking/${grId}`)) {
+        return Promise.resolve(
+          ok({
+            id: grId,
+            trackingNumber: 'UT-2026-GR-RET',
+            status: 'RETURNED_FOR_CORRECTION',
+            currentStageKey: 'LECTURER_CORRECTION',
+            totalAmount: 3200,
+            formData: {
+              expenses: [{ id: '1', description: 'Receipt', amount: 3200 }],
+              supportingDocuments: [],
+            },
+            createdAt: '2026-11-15T10:00:00.000Z',
+          }),
+        );
+      }
+      if (url.endsWith(`/requests/${grId}/tracking`)) {
+        return Promise.resolve(
+          ok({
+            trackingNumber: 'UT-2026-GR-RET',
+            requestType: 'General Reimbursement Claim',
+            status: 'RETURNED_FOR_CORRECTION',
+            totalAmount: 3200,
+            returningOfficerId: 'hod-1',
+            currentStage: {
+              key: 'LECTURER_CORRECTION',
+              name: 'Lecturer Correction',
+              order: 0,
+              assignedRole: 'LECTURER',
+            },
+            stages: [],
+          }),
+        );
+      }
+      if (url.endsWith(`/requests/${grId}/history`)) {
+        return Promise.resolve(
+          ok({ requestId: grId, trackingNumber: 'UT-2026-GR-RET', events: [] }),
+        );
+      }
+      if (url.endsWith(`/requests/paper-marking/${edId}`)) {
+        return Promise.resolve(
+          ok({
+            id: edId,
+            trackingNumber: 'UT-2026-ED-RET',
+            status: 'RETURNED_FOR_CORRECTION',
+            currentStageKey: 'LECTURER_CORRECTION',
+            totalAmount: 1500,
+            formData: {
+              duties: [{ id: '1', duty: 'Hall A', amount: 1500 }],
+              supportingDocuments: [],
+            },
+            createdAt: '2026-11-16T10:00:00.000Z',
+          }),
+        );
+      }
+      if (url.endsWith(`/requests/${edId}/tracking`)) {
+        return Promise.resolve(
+          ok({
+            trackingNumber: 'UT-2026-ED-RET',
+            requestType: 'Examination Duty Reimbursement Claim',
+            status: 'RETURNED_FOR_CORRECTION',
+            totalAmount: 1500,
+            returningOfficerId: 'hod-1',
+            currentStage: {
+              key: 'LECTURER_CORRECTION',
+              name: 'Lecturer Correction',
+              order: 0,
+              assignedRole: 'LECTURER',
+            },
+            stages: [],
+          }),
+        );
+      }
+      if (url.endsWith(`/requests/${edId}/history`)) {
+        return Promise.resolve(
+          ok({ requestId: edId, trackingNumber: 'UT-2026-ED-RET', events: [] }),
+        );
+      }
+      return Promise.reject(new Error(`Unexpected request: ${url}`));
+    });
+    vi.stubGlobal('fetch', fetcher);
+
+    const firstRender = renderWithSession(
+      <Routes>
+        <Route path="/requests/:requestId" element={<RequestDetailPage />} />
+      </Routes>,
+      `/requests/${grId}`,
+    );
+
+    const grLink = await screen.findByRole('link', { name: /Edit & resubmit/i });
+    expect(grLink).toHaveAttribute(
+      'href',
+      `/requests/new/general-reimbursement?correctionId=${grId}`,
+    );
+    firstRender.unmount();
+
+    renderWithSession(
+      <Routes>
+        <Route path="/requests/:requestId" element={<RequestDetailPage />} />
+      </Routes>,
+      `/requests/${edId}`,
+    );
+
+    const edLink = await screen.findByRole('link', { name: /Edit & resubmit/i });
+    expect(edLink).toHaveAttribute(
+      'href',
+      `/requests/new/examination-duty?correctionId=${edId}`,
+    );
+  });
 });

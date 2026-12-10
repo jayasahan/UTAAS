@@ -89,10 +89,12 @@ describe('lecturer dashboard data helpers', () => {
     const draft = item('DRAFT', { id: 'draft/id' });
     const request = item('UNDER_REVIEW', { id: 'request id' });
 
-    expect(requestHref(draft)).toBe('/requests/new?draftId=draft%2Fid');
+    expect(requestHref(draft)).toBe(
+      '/requests/new/paper-marking?draftId=draft%2Fid',
+    );
     expect(requestHref(request)).toBe('/requests/request%20id');
     expect(latestDraftHref([request, draft])).toBe(
-      '/requests/new?draftId=draft%2Fid',
+      '/requests/new/paper-marking?draftId=draft%2Fid',
     );
     expect(latestTrackableRequestHref([draft, request])).toBe(
       '/requests/request%20id',
