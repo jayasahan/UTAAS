@@ -72,10 +72,18 @@ function endpoint(base: string | undefined, path: string): string {
       path.includes('#')
     )
       throw new Error();
+    if (base.startsWith('/') && !base.startsWith('//')) {
+      if (
+        base.includes('\\') ||
+        base.includes('..') ||
+        base.includes('?') ||
+        base.includes('#')
+      )
+        throw new Error();
+      return base.replace(/\/$/, '') + path;
+    }
     const url = new URL(base);
-    const local =
-      import.meta.env.DEV &&
-      ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
     if (
       url.username ||
       url.password ||
