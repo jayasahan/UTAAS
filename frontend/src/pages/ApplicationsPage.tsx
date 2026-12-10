@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
-import { Alert, EmptyState, Skeleton } from '../components/common/Feedback';
+import {
+  Alert,
+  Badge,
+  EmptyState,
+  Skeleton,
+} from '../components/common/Feedback';
 import { Table, TableCell, TableHead } from '../components/common/Table';
 import { RequestStatusBadge } from '../components/tracking/RequestStatusBadge';
 import {
@@ -148,7 +153,17 @@ export function ApplicationsPage() {
                     <RequestStatusBadge status={item.status} />
                   </TableCell>
                   <TableCell>
-                    {item.currentStageKey.replaceAll('_', ' ')}
+                    {item.currentStageKey ===
+                    'LECTURER_PROPORTION_CONSENSUS' ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span>Confirm MCQ / Essay split</span>
+                        <Badge tone="warning" appearance="soft">
+                          Action needed
+                        </Badge>
+                      </div>
+                    ) : (
+                      item.currentStageKey.replaceAll('_', ' ')
+                    )}
                   </TableCell>
                   <TableCell>{amount.format(item.totalAmount)}</TableCell>
                   <TableCell>{date.format(new Date(item.createdAt))}</TableCell>

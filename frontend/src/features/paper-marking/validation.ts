@@ -71,6 +71,11 @@ export function validateStep(
         );
       if (!paper.title.trim())
         add(`${paper.id}-title`, `Paper ${index + 1}: title is required.`);
+      if (!paper.examType.trim())
+        add(
+          `${paper.id}-examType`,
+          `Paper ${index + 1}: examination type is required.`,
+        );
       if (
         paper.essayQuestionCount.trim() !== '' &&
         !isQuantity(paper.essayQuestionCount, true)

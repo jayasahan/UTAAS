@@ -112,6 +112,7 @@ export function toDraftPayload(
     .filter((paper) => paper.title.trim())
     .map((paper) => {
       const semester = paper.semester.trim();
+      const examType = paper.examType.trim();
       const courseCode =
         paper.courseCode.trim() || extractCourseCode(paper.title);
       const courseTitle = paper.courseTitle.trim();
@@ -121,6 +122,7 @@ export function toDraftPayload(
         ...(courseCode ? { courseCode } : {}),
         ...(courseTitle ? { courseTitle } : {}),
         title: paper.title.trim(),
+        ...(examType ? { examType } : {}),
         paperType: paper.paperType,
         ...(paper.essayQuestionCount.trim() !== ''
           ? {
@@ -232,6 +234,9 @@ export function toDraftPayload(
   const firstSemesterPaper = papers.find((paper) => paper.semester);
   const derivedSemester =
     firstSemesterPaper?.semester || form.academic.semester.trim();
+  const firstExamTypePaper = papers.find((paper) => paper.examType);
+  const derivedExamType =
+    firstExamTypePaper?.examType || form.academic.examType.trim();
   const firstCoursePaper = papers.find((paper) => paper.courseCode);
   const derivedCourseCode =
     firstCoursePaper?.courseCode || form.academic.courseCode.trim();
@@ -245,6 +250,7 @@ export function toDraftPayload(
     metadata: {
       ...form.academic,
       semester: derivedSemester,
+      examType: derivedExamType,
       courseCode: derivedCourseCode,
       courseTitle: derivedCourseTitle,
     },
@@ -288,6 +294,7 @@ function decodePaper(
   fallbackCourseCode = '',
   fallbackCourseTitle = '',
   fallbackSemester = '',
+  fallbackExamType = '',
 ): PaperRow {
   const item = record(value);
   const unit = item.assessmentUnit === 'hours' ? 'hours' : 'candidates';
@@ -311,6 +318,7 @@ function decodePaper(
     };
   };
   const semester = stringOrEmpty(item.semester) || fallbackSemester;
+  const examType = stringOrEmpty(item.examType) || fallbackExamType;
   const title = stringOrEmpty(item.title);
   const courseCode =
     stringOrEmpty(item.courseCode) ||
@@ -334,6 +342,7 @@ function decodePaper(
     courseCode,
     courseTitle,
     title,
+    examType,
     paperType,
     essayQuestionCount: stringOrEmpty(item.essayQuestionCount ?? ''),
     mcqQuestionCount: stringOrEmpty(item.mcqQuestionCount ?? ''),
@@ -361,6 +370,7 @@ export function restoreFormData(
   const academicValue = value.metadata ?? value.academic ?? {};
   const academic = record(academicValue);
   const metaSemester = stringOrEmpty(academic.semester);
+  const metaExamType = stringOrEmpty(academic.examType);
   const metaCourseCode = stringOrEmpty(academic.courseCode);
   const metaCourseTitle = stringOrEmpty(academic.courseTitle);
   const rows = Array.isArray(value.papers)
@@ -371,6 +381,7 @@ export function restoreFormData(
           metaCourseCode,
           metaCourseTitle,
           metaSemester,
+          metaExamType,
         ),
       )
     : [];
@@ -407,6 +418,7 @@ export function restoreFormData(
             courseCode: metaCourseCode,
             courseTitle: metaCourseTitle,
             title: '',
+            examType: metaExamType,
             paperType: 'ESSAY',
             essayQuestionCount: '',
             mcqQuestionCount: '',

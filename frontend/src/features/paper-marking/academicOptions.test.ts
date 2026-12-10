@@ -90,6 +90,7 @@ describe('academic dropdown contracts', () => {
       examinerRole: 'First Examiner',
     };
     form.papers[0]!.semester = 'Semester 5';
+    form.papers[0]!.examType = 'Final';
     form.papers[0]!.courseCode = 'EC5060';
     form.papers[0]!.courseTitle = 'Older title';
     form.papers[0]!.title = 'EC5060 — Older title';

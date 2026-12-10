@@ -144,8 +144,9 @@ export function decodePaperStructure(value: unknown): PaperStructureResponse {
   const selected = structureSelection(raw);
   if (!selected) throw new Error('Invalid structure identity');
   let hodProportionDivision: ProportionDivision | undefined;
-  if (raw.hodProportionDivision != null) {
-    const division = record(raw.hodProportionDivision);
+  const rawDivision = raw.hodProportionDivision ?? data.hodProportionDivision;
+  if (rawDivision != null) {
+    const division = record(rawDivision);
     const divisionStatus = text(division.status);
     if (
       ![
@@ -161,8 +162,8 @@ export function decodePaperStructure(value: unknown): PaperStructureResponse {
     if (!Number.isFinite(Date.parse(setAt)))
       throw new Error('Invalid proportion division timestamp');
     hodProportionDivision = {
-      essayWeightPercent: quantity(division.essayWeightPercent),
-      mcqWeightPercent: quantity(division.mcqWeightPercent),
+      essayWeightPercent: quantity(division.essayWeightPercent, true),
+      mcqWeightPercent: quantity(division.mcqWeightPercent, true),
       comments:
         division.comments == null
           ? ''

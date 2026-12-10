@@ -120,6 +120,8 @@ export function PaymentTable({
   onRemove,
   semesters = [],
   semestersReady = false,
+  examTypes = [],
+  examTypesReady = false,
   allCourses,
   courses = [],
   courseMessage = '',
@@ -133,6 +135,7 @@ export function PaymentTable({
   examinerId,
   fallbackCourseCode = '',
   fallbackSemester = '',
+  fallbackExamType = '',
   onShareChange = () => {},
   quantityPresets,
   paperTypes,
@@ -152,6 +155,8 @@ export function PaymentTable({
   onRemove: (id: string) => void;
   semesters?: readonly string[];
   semestersReady?: boolean;
+  examTypes?: readonly string[];
+  examTypesReady?: boolean;
   allCourses?: readonly CourseModuleOption[];
   courses?: readonly CourseModuleOption[];
   courseMessage?: string;
@@ -165,6 +170,7 @@ export function PaymentTable({
   examinerId?: string | undefined;
   fallbackCourseCode?: string;
   fallbackSemester?: string;
+  fallbackExamType?: string;
   onShareChange?: (
     id: string,
     key: 'settingShare' | 'markingShare',
@@ -189,6 +195,7 @@ export function PaymentTable({
       row,
       fallbackCourseCode,
       fallbackSemester,
+      fallbackExamType,
     );
     const rowStructureExists = Boolean(structure?.exists);
     const rowRegisteredPaperType = structure?.exists
@@ -308,6 +315,44 @@ export function PaymentTable({
             }
           : {})}
         onChange={(event) => onChange(row.id, 'semester', event.target.value)}
+      />
+    );
+  }
+
+  function paperExamTypeField(row: PaperRow, index: number) {
+    const id = `${row.id}-examType`;
+    const error = errors.find((item) => item.field === id)?.message;
+    const entries = examTypes.map((entry) => ({ value: entry, label: entry }));
+    const preservedUnavailableExamType =
+      !coursesLoading &&
+      Boolean(row.examType) &&
+      examTypesReady &&
+      !examTypes.includes(row.examType);
+    return (
+      <OptionSelect
+        id={id}
+        label={`Examination type — paper ${index + 1}`}
+        value={row.examType}
+        options={entries}
+        placeholder={
+          coursesLoading
+            ? 'Loading choices…'
+            : !examTypesReady
+              ? 'Load academic choices'
+              : entries.length === 0
+                ? 'No choices available'
+                : 'Select examination type'
+        }
+        disabled={!examTypesReady || entries.length === 0}
+        required
+        className="min-w-52"
+        {...(error ? { error } : {})}
+        {...(preservedUnavailableExamType
+          ? {
+              hint: 'Your current value is preserved. Choose an available value before continuing.',
+            }
+          : {})}
+        onChange={(event) => onChange(row.id, 'examType', event.target.value)}
       />
     );
   }
@@ -468,6 +513,7 @@ export function PaymentTable({
             <tr>
               <TableHead rowSpan={2}>Semester</TableHead>
               <TableHead rowSpan={2}>Title of paper</TableHead>
+              <TableHead rowSpan={2}>Examination type</TableHead>
               <TableHead scope="colgroup" colSpan={6}>
                 Setting / Moderating / Translating
               </TableHead>
@@ -513,6 +559,7 @@ export function PaymentTable({
                 <tr key={row.id} className="even:bg-slate-50">
                   <TableCell>{paperSemesterField(row, index)}</TableCell>
                   <TableCell>{paperTitleField(row, index)}</TableCell>
+                  <TableCell>{paperExamTypeField(row, index)}</TableCell>
                   <TableCell>
                     <div className="min-w-48 space-y-2">
                       <OptionSelect

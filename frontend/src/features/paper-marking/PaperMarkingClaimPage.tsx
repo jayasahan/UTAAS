@@ -44,6 +44,7 @@ import { usePaperStructures } from './structure/usePaperStructure';
 import { PaperStructurePanel } from './structure/PaperStructurePanel';
 import {
   rowCourseCode,
+  rowExamType,
   rowSemester,
   settingQuotaErrorsByCourse,
 } from './structure/quotas';
@@ -163,18 +164,24 @@ export function PaperMarkingClaimPage() {
     .map((row) => ({
       courseCode: rowCourseCode(row, claim.form.academic.courseCode),
       semester: rowSemester(row, claim.form.academic.semester),
+      examType: rowExamType(row, claim.form.academic.examType),
     }))
-    .filter((target) => Boolean(target.courseCode && target.semester));
+    .filter((target) =>
+      Boolean(target.courseCode && target.semester && target.examType),
+    );
   const paperStructures = usePaperStructures(
     lecturerSession ? integration.session.client : null,
     claim.form.academic,
     paperStructureTargets.length > 0
       ? paperStructureTargets
-      : claim.form.academic.courseCode && claim.form.academic.semester
+      : claim.form.academic.courseCode &&
+          claim.form.academic.semester &&
+          claim.form.academic.examType
         ? [
             {
               courseCode: claim.form.academic.courseCode,
               semester: claim.form.academic.semester,
+              examType: claim.form.academic.examType,
             },
           ]
         : [],
@@ -188,6 +195,7 @@ export function PaperMarkingClaimPage() {
     loadedProfile?.id,
     claim.form.academic.courseCode,
     claim.form.academic.semester,
+    claim.form.academic.examType,
   );
   const verifiedRates = verifiedRatesFromCircular(integration.circular.data);
   const correctionContext = correction.status === 'ready' ? correction : null;
@@ -975,6 +983,8 @@ export function PaperMarkingClaimPage() {
                 papers={claim.form.papers}
                 semesters={academicChoices.data?.semesters ?? []}
                 semestersReady={academicChoices.status === 'ready'}
+                examTypes={academicChoices.data?.examTypes ?? []}
+                examTypesReady={academicChoices.status === 'ready'}
                 allCourses={academicChoices.allCourses}
                 courses={academicChoices.courses}
                 courseMessage={academicChoices.courseMessage}
@@ -986,6 +996,7 @@ export function PaperMarkingClaimPage() {
                 examinerId={loadedProfile?.id}
                 fallbackCourseCode={claim.form.academic.courseCode}
                 fallbackSemester={claim.form.academic.semester}
+                fallbackExamType={claim.form.academic.examType}
                 onSelectCourse={claim.selectPaperCourse}
                 onShareChange={claim.updatePaperShare}
                 quantityPresets={academicChoices.data?.quantityPresets}

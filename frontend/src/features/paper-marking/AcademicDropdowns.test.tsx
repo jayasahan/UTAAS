@@ -159,10 +159,31 @@ describe('academic dropdowns in the claim form', () => {
     expect(
       screen.queryByRole('combobox', { name: /^Course title/ }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: /^Examination type \*/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: /^Examiner role/ }),
+    ).not.toBeInTheDocument();
+    const firstHeaderRow = screen
+      .getByRole('table', { name: 'Paper payment details' })
+      .querySelector('thead tr');
+    expect(
+      Array.from(firstHeaderRow?.querySelectorAll('th') ?? []).map((th) =>
+        th.textContent?.trim(),
+      ),
+    ).toEqual([
+      'Semester',
+      'Title of paper',
+      'Examination type',
+      'Setting / Moderating / Translating',
+      'Marking scripts',
+      'Assessing Practical / Clinical / Oral',
+      'Total estimate (LKR)',
+      'Actions',
+    ]);
     await choose(user, 'Academic year', '2024/2025');
     await choose(user, 'Degree programme', 'BSc');
-    await choose(user, 'Examination type', 'Final');
-    await choose(user, 'Examiner role', 'First Examiner');
 
     await choose(user, 'Semester — paper 1', 'Semester 5');
     const row1Course = screen.getByRole('combobox', {
@@ -177,6 +198,7 @@ describe('academic dropdowns in the claim form', () => {
     expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
       'EC5070 — Computer Networks',
     );
+    await choose(user, 'Examination type — paper 1', 'Final');
     await choose(user, 'Duration', '3');
     await user.clear(screen.getByLabelText(/^Papers set — paper 1/));
     await user.type(screen.getByLabelText(/^Papers set — paper 1/), '1');
@@ -191,6 +213,11 @@ describe('academic dropdowns in the claim form', () => {
     await user.selectOptions(row2Course, 'EC6010');
     expect(screen.getByLabelText(/^Title of paper — paper 2/)).toHaveValue(
       'EC6010 — Operating Systems',
+    );
+    await choose(
+      user,
+      'Examination type — paper 2',
+      'End Semester Examination',
     );
     await user.selectOptions(
       screen.getByRole('combobox', { name: /^Duration \(hours\) — paper 2/ }),
@@ -216,6 +243,7 @@ describe('academic dropdowns in the claim form', () => {
     expect(vi.mocked(client.post).mock.calls[0]?.[1]).toMatchObject({
       metadata: {
         semester: 'Semester 5',
+        examType: 'Final',
         courseCode: 'EC5070',
         courseTitle: 'Computer Networks',
       },
@@ -225,6 +253,7 @@ describe('academic dropdowns in the claim form', () => {
           courseCode: 'EC5070',
           courseTitle: 'Computer Networks',
           title: 'EC5070 — Computer Networks',
+          examType: 'Final',
           durationHours: 3,
         },
         {
@@ -232,6 +261,7 @@ describe('academic dropdowns in the claim form', () => {
           courseCode: 'EC6010',
           courseTitle: 'Operating Systems',
           title: 'EC6010 — Operating Systems',
+          examType: 'End Semester Examination',
           durationHours: 3,
         },
       ],
@@ -309,19 +339,27 @@ describe('academic dropdowns in the claim form', () => {
     const draft = savedForm();
     draft.metadata.courseCode = 'EC9000';
     draft.metadata.courseTitle = 'Saved old title';
-    draft.metadata.examinerRole = 'Former appointment';
+    draft.metadata.examType = 'Former examination';
     const client = clientFor({ draft });
     mount(client, true);
     await openAcademicFields(user, true);
     await waitFor(() =>
       expect(
-        screen.getByRole('combobox', { name: /^Examiner role/ }),
+        screen.getByRole('combobox', { name: /^Examination type — paper 1/ }),
       ).toBeEnabled(),
     );
+    expect(
+      screen.getByRole('combobox', { name: /^Examination type — paper 1/ }),
+    ).toHaveValue('Former examination');
     expect(screen.getByLabelText(/^Title of paper — paper 1/)).toHaveValue(
       'Saved paper',
     );
     await user.click(screen.getByRole('button', { name: 'Continue →' }));
+    expect(
+      screen.getByRole('link', {
+        name: 'Choose an examination type from the current academic choices.',
+      }),
+    ).toBeVisible();
     expect(
       screen.getByRole('link', {
         name: 'Choose a course available for your department and semester.',

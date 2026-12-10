@@ -26,8 +26,6 @@ async function payment(user: ReturnType<typeof userEvent.setup>) {
   for (const [label, value] of [
     ['Academic year', '2024/2025'],
     ['Degree programme', 'BSc'],
-    ['Examination type', 'Final'],
-    ['Examiner role', 'First Examiner'],
   ]) {
     const control = await screen.findByRole('combobox', {
       name: new RegExp(`^${label}`),
@@ -41,6 +39,12 @@ async function payment(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(
     await screen.findByRole('combobox', { name: 'Select course for paper 1' }),
     'EC5060',
+  );
+  await user.selectOptions(
+    await screen.findByRole('combobox', {
+      name: /^Examination type — paper 1/,
+    }),
+    'Final',
   );
   fireEvent.change(screen.getByLabelText(/^Duration/), {
     target: { value: '3' },
@@ -413,6 +417,10 @@ describe('paper-marking claim UI', () => {
     await user.type(
       screen.getByRole('textbox', { name: 'Title of paper — paper 2' }),
       'EC5070 Practical',
+    );
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: /^Examination type — paper 2/ }),
+      'Final',
     );
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Duration (hours) — paper 2' }),

@@ -462,8 +462,6 @@ export function validateAcademicChoices(
   const fields = {
     academicYear: choices.data.academicYears,
     degreeProgramme: choices.data.degreeProgrammes,
-    examType: choices.data.examTypes,
-    examinerRole: choices.data.examinerRoles,
   };
   for (const [field, options] of Object.entries(fields) as [
     keyof typeof fields,
@@ -479,6 +477,12 @@ export function validateAcademicChoices(
       add(
         `${paper.id}-semester`,
         'Choose a semester from the current academic choices.',
+      );
+    const rowExamType = paper.examType.trim();
+    if (rowExamType && !choices.data.examTypes.includes(rowExamType))
+      add(
+        `${paper.id}-examType`,
+        'Choose an examination type from the current academic choices.',
       );
     const rowCode = (
       paper.courseCode.trim() || extractCourseCode(paper.title)

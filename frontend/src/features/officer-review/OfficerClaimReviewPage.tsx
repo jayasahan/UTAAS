@@ -295,18 +295,17 @@ export function OfficerClaimReviewPage() {
           <LoadingReview />
         </div>
       ) : reviewResult.review ? (
-        <div className="space-y-6">
-          <OfficerClaimReviewView
-            review={reviewResult.review}
-            onExecuteDecision={executeDecision}
-            decisionNotice={visibleDecisionNotice}
-            onDownload={onDownload}
-            downloadingFilename={downloadingFilename}
-            downloadError={downloadError}
-          />
-          {reviewerRole === 'HOD' &&
+        <OfficerClaimReviewView
+          review={reviewResult.review}
+          onExecuteDecision={executeDecision}
+          decisionNotice={visibleDecisionNotice}
+          onDownload={onDownload}
+          downloadingFilename={downloadingFilename}
+          downloadError={downloadError}
+          paperMarkingSection={
+            reviewerRole === 'HOD' &&
             detail.data &&
-            reviewResult.review.claimKind === 'paper-marking' && (
+            reviewResult.review.claimKind === 'paper-marking' ? (
               <RequestPaperStructure
                 formData={detail.data.formData}
                 status={detail.data.status}
@@ -315,10 +314,15 @@ export function OfficerClaimReviewPage() {
                   detail.data.applicant?.department?.code ?? null
                 }
                 viewerProfile={profile ?? null}
-                onUpdated={retry}
+                onUpdated={(message) => {
+                  if (message && requestId)
+                    setDecisionNotice({ requestId, message });
+                  retry();
+                }}
               />
-            )}
-        </div>
+            ) : undefined
+          }
+        />
       ) : (
         <>
           {visibleDecisionNotice && (

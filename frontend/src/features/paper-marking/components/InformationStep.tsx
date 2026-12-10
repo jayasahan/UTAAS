@@ -251,14 +251,13 @@ export function AcademicFields({
   const fieldChoices = {
     academicYear: options?.academicYears ?? [],
     degreeProgramme: options?.degreeProgrammes ?? [],
-    examType: options?.examTypes ?? [],
-    examinerRole: options?.examinerRoles ?? [],
   };
   const loading = choices.status === 'loading';
   const missingChoices =
     options &&
     (Object.values(fieldChoices).some((entries) => entries.length === 0) ||
       options.semesters.length === 0 ||
+      options.examTypes.length === 0 ||
       options.paperDurations.length === 0);
   return (
     <fieldset

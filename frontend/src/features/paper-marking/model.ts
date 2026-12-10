@@ -23,6 +23,7 @@ export interface PaperRow {
   courseCode: string;
   courseTitle: string;
   title: string;
+  examType: string;
   paperType: PaperFormatType;
   essayQuestionCount: string;
   mcqQuestionCount: string;
@@ -87,8 +88,6 @@ export const personalLabels: Record<keyof PersonalInformation, string> = {
 export const academicLabels = {
   academicYear: 'Academic year',
   degreeProgramme: 'Degree programme',
-  examType: 'Examination type',
-  examinerRole: 'Examiner role',
 } as const satisfies Partial<Record<keyof AcademicInformation, string>>;
 
 export function extractCourseCode(value: string): string {
@@ -113,6 +112,7 @@ export function createPaper(id: string): PaperRow {
     courseCode: '',
     courseTitle: '',
     title: '',
+    examType: '',
     paperType: 'ESSAY',
     essayQuestionCount: '',
     mcqQuestionCount: '',
