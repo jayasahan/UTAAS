@@ -15,6 +15,8 @@ describe('SeedService', () => {
   let mockWorkflowTemplateRepo: any;
   let mockCourseModuleRepo: any;
   const originalEnv = process.env.NODE_ENV;
+  const originalAllowDemoSeed = process.env.ALLOW_DEMO_SEED;
+  const originalDemoSeedPassword = process.env.DEMO_SEED_PASSWORD;
 
   beforeEach(async () => {
     mockUserRepo = {
@@ -71,6 +73,16 @@ describe('SeedService', () => {
 
   afterEach(() => {
     process.env.NODE_ENV = originalEnv;
+    if (originalAllowDemoSeed === undefined) {
+      delete process.env.ALLOW_DEMO_SEED;
+    } else {
+      process.env.ALLOW_DEMO_SEED = originalAllowDemoSeed;
+    }
+    if (originalDemoSeedPassword === undefined) {
+      delete process.env.DEMO_SEED_PASSWORD;
+    } else {
+      process.env.DEMO_SEED_PASSWORD = originalDemoSeedPassword;
+    }
   });
 
   it('should be defined', () => {
@@ -79,7 +91,38 @@ describe('SeedService', () => {
 
   it('should skip seeding default test persona users in production mode (P0 guard)', async () => {
     process.env.NODE_ENV = 'production';
+    delete process.env.ALLOW_DEMO_SEED;
+    const query = jest.fn();
+    mockDeptRepo.manager = { query };
+
     await service.seedAll();
+
+    expect(mockUserRepo.save).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('requires an explicit demo-only password before seeding production personas', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.ALLOW_DEMO_SEED = 'true';
+    delete process.env.DEMO_SEED_PASSWORD;
+
+    await expect(service.seedAll()).rejects.toThrow(
+      'DEMO_SEED_PASSWORD is required when ALLOW_DEMO_SEED=true in production',
+    );
+    expect(mockUserRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('does not overwrite existing production demo-user records', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.ALLOW_DEMO_SEED = 'true';
+    process.env.DEMO_SEED_PASSWORD = 'temporary-demo-password';
+    mockUserRepo.findOne.mockResolvedValue({
+      email: 'admin@eng.ruh.ac.lk',
+      passwordHash: 'existing-hash',
+    });
+
+    await service.seedAll();
+
     expect(mockUserRepo.save).not.toHaveBeenCalled();
   });
 

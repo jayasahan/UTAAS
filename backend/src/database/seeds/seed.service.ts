@@ -65,8 +65,11 @@ export class SeedService implements OnApplicationBootstrap {
       result[dept.code] = dept;
     }
 
-    // Remove any non-Faculty-of-Engineering / legacy departments if running against a real DB
-    if (this.departmentRepo.manager) {
+    // Keep the legacy cleanup available for local development, never for a demo database.
+    if (
+      this.departmentRepo.manager &&
+      process.env.NODE_ENV !== 'production'
+    ) {
       const legacyMappings: Array<[string, string]> = [
         ['COM', 'EIE'],
         ['CIV', 'CEE'],
@@ -95,13 +98,24 @@ export class SeedService implements OnApplicationBootstrap {
   }
 
   private async seedUsers(departments: Record<string, Department>) {
-    // Security Guard: Never seed default personas or shared default passwords in production unless ALLOW_DEMO_SEED=true
-    if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DEMO_SEED !== 'true') {
+    const isProduction = process.env.NODE_ENV === 'production';
+    if (isProduction && process.env.ALLOW_DEMO_SEED !== 'true') {
       this.logger.log('Production environment detected: Skipping automated default test persona and shared password seeding.');
       return;
     }
 
-    const defaultPasswordHash = bcrypt.hashSync(DEFAULT_SEED_PASSWORD, 10);
+    const seedPassword = isProduction
+      ? process.env.DEMO_SEED_PASSWORD
+      : DEFAULT_SEED_PASSWORD;
+    if (isProduction && !seedPassword) {
+      throw new Error(
+        'DEMO_SEED_PASSWORD is required when ALLOW_DEMO_SEED=true in production',
+      );
+    }
+    const passwordHash = bcrypt.hashSync(
+      seedPassword || DEFAULT_SEED_PASSWORD,
+      10,
+    );
 
     const userDefs = [
       {
@@ -180,14 +194,17 @@ export class SeedService implements OnApplicationBootstrap {
           designation: def.designation,
           staffId: def.staffId,
           departmentId: def.departmentId,
-          passwordHash: defaultPasswordHash,
+          passwordHash,
           isActive: true,
         });
         await this.userRepo.save(user);
         this.logger.log(`Seeded User: ${def.email} (${def.role})`);
       } else {
+        if (isProduction) {
+          continue;
+        }
         // Ensure development accounts have the standard default password hash so tests pass
-        exists.passwordHash = defaultPasswordHash;
+        exists.passwordHash = passwordHash;
         exists.role = def.role;
         exists.fullName = def.fullName;
         exists.designation = def.designation;
@@ -452,7 +469,7 @@ export class SeedService implements OnApplicationBootstrap {
         if (module.semester !== def.semester) { module.semester = def.semester; changed = true; }
         if (module.credits !== def.credits) { module.credits = def.credits; changed = true; }
         if (module.departmentId !== dept.id) { module.departmentId = dept.id; changed = true; }
-        if (changed) {
+        if (changed && process.env.NODE_ENV !== 'production') {
           await this.courseModuleRepo.save(module);
           updatedCount++;
         }

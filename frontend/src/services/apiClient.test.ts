@@ -193,6 +193,19 @@ describe('read-only API client', () => {
       }),
     );
   });
+  it('resolves a root-relative API base against the current site origin', async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ ok: true })));
+    vi.stubGlobal('fetch', fetcher);
+
+    await requestJson('/api/v1', '/health', (value) => value);
+
+    expect(fetcher).toHaveBeenCalledWith(
+      `${window.location.origin}/api/v1/health`,
+      expect.any(Object),
+    );
+  });
   it('does not send a request without an in-memory token', async () => {
     const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);

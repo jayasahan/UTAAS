@@ -165,7 +165,9 @@ describe('returned Paper Marking request review', () => {
     expect(screen.getByText('Dr. Lecturer')).toBeInTheDocument();
     expect(screen.getByText('Senior Lecturer')).toBeInTheDocument();
     expect(screen.getByText('ENG/COM/042')).toBeInTheDocument();
-    expect(screen.getByText('Semester claim')).toBeInTheDocument();
+    expect(
+      screen.getByText('Semester claim', { selector: 'dd' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('EC5060')).toBeInTheDocument();
     expect(screen.getByText('20 scripts')).toBeInTheDocument();
     expect(screen.getByText('attendance-marks.pdf')).toBeInTheDocument();
