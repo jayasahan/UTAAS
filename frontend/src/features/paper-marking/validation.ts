@@ -1,8 +1,62 @@
-import { academicLabels, personalLabels } from './model';
+import { academicLabels, extractCourseCode, personalLabels } from './model';
 import type { ClaimForm, FieldError, PaperRow } from './model';
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_DOCUMENTS = 10;
+export const MAX_CA_PER_MODULE = 4;
+
+export function isContinuousAssessmentExamType(examType: string): boolean {
+  const normalized = examType.trim().toLowerCase();
+  return (
+    normalized.includes('continuous assessment') || normalized.includes('(ca)')
+  );
+}
+
+export interface ModuleCaGroup {
+  moduleKey: string;
+  moduleLabel: string;
+  rows: Array<{ row: PaperRow; index: number }>;
+}
+
+export function groupContinuousAssessmentsByModule(
+  papers: readonly PaperRow[],
+  fallbackCourseCode = '',
+): ModuleCaGroup[] {
+  const groups = new Map<string, ModuleCaGroup>();
+  papers.forEach((row, index) => {
+    if (!isContinuousAssessmentExamType(row.examType)) return;
+    const code =
+      row.courseCode.trim().toUpperCase() ||
+      extractCourseCode(row.title) ||
+      fallbackCourseCode.trim().toUpperCase();
+    const title = row.title.trim();
+    const moduleKey = code || title.toLowerCase();
+    if (!moduleKey) return;
+    const existing = groups.get(moduleKey);
+    if (existing) {
+      existing.rows.push({ row, index });
+      return;
+    }
+    const courseTitle = row.courseTitle.trim();
+    const moduleLabel =
+      code && courseTitle ? `${code} — ${courseTitle}` : code || title;
+    groups.set(moduleKey, {
+      moduleKey,
+      moduleLabel,
+      rows: [{ row, index }],
+    });
+  });
+  return Array.from(groups.values());
+}
+
+export function caLimitViolations(
+  papers: readonly PaperRow[],
+  fallbackCourseCode = '',
+): ModuleCaGroup[] {
+  return groupContinuousAssessmentsByModule(papers, fallbackCourseCode).filter(
+    (group) => group.rows.length > MAX_CA_PER_MODULE,
+  );
+}
 const allowedTypes: Record<string, readonly string[]> = {
   'application/pdf': ['pdf'],
   'image/png': ['png'],
@@ -120,6 +174,66 @@ export function validateStep(
           `${paper.id}-assessmentQuantity`,
           `Paper ${index + 1}: assessment quantity must be non-negative${paper.assessmentUnit === 'candidates' ? ' and a whole number' : ''}.`,
         );
+      const hasSharedSetting = Boolean(
+        paper.settingShare?.isShared &&
+        isQuantity(paper.settingShare.questionsClaimed, true) &&
+        Number(paper.settingShare.questionsClaimed) > 0,
+      );
+      if (paper.settingShare?.isShared) {
+        const claimed = Number(paper.settingShare.questionsClaimed);
+        const maxQuestions = paper.settingShare.totalQuestions;
+        if (
+          !isQuantity(paper.settingShare.questionsClaimed, true) ||
+          claimed < 1 ||
+          (maxQuestions > 0 && claimed > maxQuestions)
+        ) {
+          add(
+            `${paper.id}-settingShare-questions`,
+            `Paper ${index + 1}: enter a whole number of questions done by you from 1 to ${Math.max(1, maxQuestions)}.`,
+          );
+        } else if (paper.paperType === 'COMBINED') {
+          const essayTotal = /^\d+$/.test(paper.essayQuestionCount.trim())
+            ? Number(paper.essayQuestionCount.trim())
+            : null;
+          const mcqTotal = /^\d+$/.test(paper.mcqQuestionCount.trim())
+            ? Number(paper.mcqQuestionCount.trim())
+            : null;
+          const essayDone =
+            paper.settingShare.essayQuestionsClaimed !== undefined &&
+            paper.settingShare.essayQuestionsClaimed.trim() !== ''
+              ? Number(paper.settingShare.essayQuestionsClaimed.trim())
+              : null;
+          const mcqDone =
+            paper.settingShare.mcqQuestionsClaimed !== undefined &&
+            paper.settingShare.mcqQuestionsClaimed.trim() !== ''
+              ? Number(paper.settingShare.mcqQuestionsClaimed.trim())
+              : null;
+          if (
+            essayTotal !== null &&
+            essayDone !== null &&
+            (!Number.isSafeInteger(essayDone) ||
+              essayDone < 0 ||
+              essayDone > essayTotal)
+          ) {
+            add(
+              `${paper.id}-settingShare-essay`,
+              `Paper ${index + 1}: essay questions done by you must be between 0 and ${essayTotal}.`,
+            );
+          }
+          if (
+            mcqTotal !== null &&
+            mcqDone !== null &&
+            (!Number.isSafeInteger(mcqDone) ||
+              mcqDone < 0 ||
+              mcqDone > mcqTotal)
+          ) {
+            add(
+              `${paper.id}-settingShare-mcq`,
+              `Paper ${index + 1}: MCQ questions done by you must be between 0 and ${mcqTotal}.`,
+            );
+          }
+        }
+      }
       const quantities = [
         paper.settingCount,
         paper.moderationCount,
@@ -129,6 +243,7 @@ export function validateStep(
         paper.assessmentQuantity,
       ];
       if (
+        !hasSharedSetting &&
         quantities.every((value) => isQuantity(value)) &&
         quantities.every((value) => Number(value) === 0)
       )
@@ -137,6 +252,17 @@ export function validateStep(
           `Paper ${index + 1}: enter at least one positive claim quantity.`,
         );
     });
+    for (const violation of caLimitViolations(
+      form.papers,
+      form.academic.courseCode,
+    )) {
+      const excess = violation.rows.length - MAX_CA_PER_MODULE;
+      const targetRow = violation.rows[MAX_CA_PER_MODULE]!.row;
+      add(
+        `${targetRow.id}-examType`,
+        `${violation.moduleLabel}: maximum ${MAX_CA_PER_MODULE} Continuous Assessments (CA) are allowed per module (${violation.rows.length} entered). Remove at least ${excess} CA ${excess === 1 ? 'row' : 'rows'}.`,
+      );
+    }
   }
   return errors;
 }

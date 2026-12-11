@@ -46,6 +46,8 @@ export interface PaperShare {
   isShared: boolean;
   totalQuestions: number;
   questionsClaimed: string;
+  essayQuestionsClaimed?: string;
+  mcqQuestionsClaimed?: string;
 }
 export type DocumentCategory =
   'APPOINTMENT_LETTER' | 'EXAM_TIMETABLE' | 'ATTENDANCE_MARKS_SHEET';
@@ -103,6 +105,18 @@ export function formatPaperCourseLabel(
   const title = courseTitle.trim();
   if (code && title) return `${code} — ${title}`;
   return title || code;
+}
+
+export function enteredTotalQuestions(
+  row: Pick<PaperRow, 'paperType' | 'essayQuestionCount' | 'mcqQuestionCount'>,
+): number {
+  const parseWhole = (value: string) =>
+    /^\d+$/.test(value.trim()) ? Number(value.trim()) : 0;
+  const essay = parseWhole(row.essayQuestionCount);
+  const mcq = parseWhole(row.mcqQuestionCount);
+  if (row.paperType === 'ESSAY') return essay;
+  if (row.paperType === 'MCQ') return mcq;
+  return essay + mcq;
 }
 
 export function createPaper(id: string): PaperRow {

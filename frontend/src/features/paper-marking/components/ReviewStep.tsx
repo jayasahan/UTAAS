@@ -111,12 +111,22 @@ export function ReviewStep({
                 <p>
                   Shared setting: {paper.settingShare.questionsClaimed} of{' '}
                   {paper.settingShare.totalQuestions} questions claimed
+                  {paper.paperType === 'COMBINED' &&
+                  (paper.settingShare.essayQuestionsClaimed !== undefined ||
+                    paper.settingShare.mcqQuestionsClaimed !== undefined)
+                    ? ` (Essay: ${paper.settingShare.essayQuestionsClaimed ?? 0}, MCQ: ${paper.settingShare.mcqQuestionsClaimed ?? 0})`
+                    : ''}
                 </p>
               )}
               {paper.markingShare?.isShared && (
                 <p>
                   Shared marking: {paper.markingShare.questionsClaimed} of{' '}
                   {paper.markingShare.totalQuestions} questions claimed
+                  {paper.paperType === 'COMBINED' &&
+                  (paper.markingShare.essayQuestionsClaimed !== undefined ||
+                    paper.markingShare.mcqQuestionsClaimed !== undefined)
+                    ? ` (Essay: ${paper.markingShare.essayQuestionsClaimed ?? 0}, MCQ: ${paper.markingShare.mcqQuestionsClaimed ?? 0})`
+                    : ''}
                 </p>
               )}
               <dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">

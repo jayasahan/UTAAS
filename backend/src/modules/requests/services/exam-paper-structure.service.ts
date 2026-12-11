@@ -180,6 +180,29 @@ export class ExamPaperStructureService {
           },
         ];
 
+    // Enforce statutory limit: maximum 4 Continuous Assessments (CA) per module per academic year (UGC Circular 681)
+    const caCountByModule = new Map<string, number>();
+    for (const row of rowsToProcess) {
+      const rowExamType = (row.examType || defaultExamType).trim().toLowerCase();
+      if (
+        !rowExamType.includes('continuous assessment') &&
+        !rowExamType.includes('(ca)')
+      ) {
+        continue;
+      }
+      const rawCode = row.courseCode || metadata.courseCode || '';
+      const courseCode = this.extractCourseCode(rawCode, row.title);
+      const moduleKey = courseCode || (row.title || '').trim().toUpperCase();
+      if (!moduleKey) continue;
+      const nextCount = (caCountByModule.get(moduleKey) || 0) + 1;
+      caCountByModule.set(moduleKey, nextCount);
+      if (nextCount > 4) {
+        throw new BadRequestException(
+          `Maximum 4 Continuous Assessments (CA) are allowed per module (${moduleKey} has ${nextCount} CA entries). Please remove excess CA rows before submitting.`,
+        );
+      }
+    }
+
     for (const row of rowsToProcess) {
       const rawCode = row.courseCode || metadata.courseCode || '';
       const courseCode = this.extractCourseCode(rawCode, row.title);
@@ -763,6 +786,29 @@ export class ExamPaperStructureService {
     });
 
     const saved = await this.paperStructureRepo.save(newStructure);
+
+    // Synchronize first examiner's own shared setting/marking proportion against registered total
+    if (row.settingShare?.isShared && row.settingShare.questionsClaimed !== undefined) {
+      const claimed = Number(row.settingShare.questionsClaimed) || 0;
+      if (claimed > saved.totalQuestions) {
+        throw new BadRequestException(
+          `Paper Setting share exceeded for ${courseCode}: claimed ${claimed} question(s) out of ${saved.totalQuestions} total questions.`,
+        );
+      }
+      row.settingShare.totalQuestions = saved.totalQuestions;
+      row.settingShare.proportion = saved.totalQuestions > 0 ? claimed / saved.totalQuestions : 0;
+    }
+    if (row.markingShare?.isShared && row.markingShare.questionsClaimed !== undefined) {
+      const claimed = Number(row.markingShare.questionsClaimed) || 0;
+      if (claimed > saved.totalQuestions) {
+        throw new BadRequestException(
+          `Script Marking share exceeded for ${courseCode}: claimed ${claimed} question(s) out of ${saved.totalQuestions} total questions.`,
+        );
+      }
+      row.markingShare.totalQuestions = saved.totalQuestions;
+      row.markingShare.proportion = saved.totalQuestions > 0 ? claimed / saved.totalQuestions : 0;
+    }
+
     this.logger.log(
       `Paper Structure established for ${courseCode} (${metadata.academicYear} ${metadata.semester}) by ${applicant.fullName} [type=${paperType}, total=${totalQuestions}, mcq=${totalMcqQuestions}, candidates=${totalCandidates}]`,
     );

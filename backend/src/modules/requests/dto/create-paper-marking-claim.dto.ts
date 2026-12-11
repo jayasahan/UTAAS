@@ -75,6 +75,18 @@ export class MultiExaminerShareDto {
   @Min(0)
   questionsClaimed?: number;
 
+  @ApiPropertyOptional({ example: 2, description: 'Number of essay questions done by this examiner (for combined/essay papers)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  essayQuestionsClaimed?: number;
+
+  @ApiPropertyOptional({ example: 10, description: 'Number of MCQ questions done by this examiner (for combined/MCQ papers)' })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  mcqQuestionsClaimed?: number;
+
   @ApiPropertyOptional({ example: 0.4, description: 'Fractional proportion of the task claimed (questionsClaimed / totalQuestions)' })
   @IsOptional()
   @IsNumber()
