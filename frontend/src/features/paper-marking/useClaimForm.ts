@@ -3,6 +3,7 @@ import type { StaffProfile } from '../../auth/contracts';
 import {
   createForm,
   createPaper,
+  enteredTotalQuestions,
   extractCourseCode,
   formatPaperCourseLabel,
 } from './model';
@@ -206,11 +207,33 @@ export function useClaimForm() {
               extracted && extracted === row.courseCode ? row.courseTitle : '',
           };
         }
-        return {
+        const updated = {
           ...row,
           [key]: value,
           ...(key === 'assessmentUnit' ? { assessmentQuantity: '' } : {}),
         };
+        if (
+          key === 'paperType' ||
+          key === 'essayQuestionCount' ||
+          key === 'mcqQuestionCount'
+        ) {
+          const nextTotal = enteredTotalQuestions(updated);
+          if (nextTotal > 0) {
+            if (updated.settingShare?.isShared) {
+              updated.settingShare = {
+                ...updated.settingShare,
+                totalQuestions: nextTotal,
+              };
+            }
+            if (updated.markingShare?.isShared) {
+              updated.markingShare = {
+                ...updated.markingShare,
+                totalQuestions: nextTotal,
+              };
+            }
+          }
+        }
+        return updated;
       }),
     }));
     changed();

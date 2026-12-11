@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createForm, createPaper } from './model';
 import {
+  caLimitViolations,
   isMoney,
   isQuantity,
+  MAX_CA_PER_MODULE,
   MAX_FILE_BYTES,
   validateFile,
   validateReview,
@@ -266,5 +268,108 @@ describe('claim validation and estimates', () => {
     expect(
       validateReview(createForm()).some((error) => error.field === 'documents'),
     ).toBe(false);
+  });
+  it('enforces a maximum of 4 Continuous Assessments (CA) per module while allowing other exam types and other modules', () => {
+    const makeRow = (
+      id: string,
+      courseCode: string,
+      examType: string,
+      courseTitle = 'Software Engineering',
+    ) => ({
+      ...createPaper(id),
+      semester: 'Semester 5',
+      courseCode,
+      courseTitle,
+      title: `${courseCode} — ${courseTitle}`,
+      examType,
+      durationHours: '2',
+      scriptCount: '60',
+    });
+
+    const form = createForm();
+    form.academic.academicYear = '2024/2025';
+    form.academic.degreeProgramme = 'BSc';
+    // 4 CAs + 1 End Semester for EC5060, plus 4 CAs for EC5070 -> valid
+    form.papers = [
+      makeRow('p1', 'EC5060', 'Continuous Assessment (CA)'),
+      makeRow('p2', 'EC5060', 'Continuous Assessment (CA)'),
+      makeRow('p3', 'EC5060', 'Continuous Assessment (CA)'),
+      makeRow('p4', 'EC5060', 'Continuous Assessment (CA)'),
+      makeRow('p5', 'EC5060', 'End Semester Examination'),
+      makeRow(
+        'p6',
+        'EC5070',
+        'Continuous Assessment (CA)',
+        'Computer Networks',
+      ),
+      makeRow(
+        'p7',
+        'EC5070',
+        'Continuous Assessment (CA)',
+        'Computer Networks',
+      ),
+      makeRow(
+        'p8',
+        'EC5070',
+        'Continuous Assessment (CA)',
+        'Computer Networks',
+      ),
+      makeRow(
+        'p9',
+        'EC5070',
+        'Continuous Assessment (CA)',
+        'Computer Networks',
+      ),
+    ];
+    expect(caLimitViolations(form.papers)).toEqual([]);
+    expect(validateStep(form, 1)).toEqual([]);
+
+    // Adding a 5th CA for EC5060 triggers a violation & step validation error
+    form.papers.push(makeRow('p10', 'EC5060', 'Continuous Assessment (CA)'));
+    const violations = caLimitViolations(form.papers);
+    expect(violations).toHaveLength(1);
+    expect(violations[0]?.moduleKey).toBe('EC5060');
+    expect(violations[0]?.rows).toHaveLength(MAX_CA_PER_MODULE + 1);
+    const errors = validateStep(form, 1);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'p10-examType',
+        step: 1,
+        message: expect.stringContaining('maximum 4 Continuous Assessments'),
+      }),
+    ]);
+  });
+  it('accepts a shared paper setting allocation as a positive claim and validates per-type limits', () => {
+    const form = createForm();
+    form.academic.academicYear = '2024/2025';
+    form.academic.degreeProgramme = 'BSc';
+    form.papers[0] = {
+      ...createPaper('p1'),
+      semester: 'Semester 5',
+      courseCode: 'EC5060',
+      courseTitle: 'Software Engineering',
+      title: 'EC5060 — Software Engineering',
+      examType: 'End Semester Examination',
+      paperType: 'COMBINED',
+      essayQuestionCount: '4',
+      mcqQuestionCount: '20',
+      durationHours: '3',
+      settingShare: {
+        isShared: true,
+        totalQuestions: 24,
+        questionsClaimed: '12',
+        essayQuestionsClaimed: '2',
+        mcqQuestionsClaimed: '10',
+      },
+    };
+    expect(validateStep(form, 1)).toEqual([]);
+
+    form.papers[0]!.settingShare!.essayQuestionsClaimed = '5';
+    expect(validateStep(form, 1)).toEqual([
+      expect.objectContaining({
+        field: 'p1-settingShare-essay',
+        step: 1,
+      }),
+    ]);
   });
 });

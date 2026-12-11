@@ -275,6 +275,64 @@ describe('ExamPaperStructureService', () => {
       ).resolves.not.toThrow();
     });
 
+    it('should reject more than 4 Continuous Assessment (CA) rows for the same module', async () => {
+      const metadata = {
+        courseCode: 'EC5060',
+        academicYear: '2023/2024',
+        semester: 'Semester 1',
+      };
+      const fiveCaRows = Array.from({ length: 5 }, (_, idx) => ({
+        courseCode: 'EC5060',
+        title: `EC5060 CA ${idx + 1}`,
+        semester: 'Semester 1',
+        examType: 'Continuous Assessment (CA)',
+        scriptCount: 80,
+      }));
+
+      await expect(
+        service.validateAndEnforcePaperQuotas(mockLecturer1, metadata, fiveCaRows),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('should synchronize first examiner shared setting proportion and reject shares exceeding total questions', async () => {
+      mockPaperStructureRepo.findOne.mockResolvedValue(null);
+      const metadata = {
+        courseCode: 'EC5060',
+        academicYear: '2023/2024',
+        semester: 'Semester 1',
+        examType: 'End Semester Examination',
+      };
+      const sharedRow: any = {
+        courseCode: 'EC5060',
+        title: 'EC5060 Software Engineering',
+        semester: 'Semester 1',
+        examType: 'End Semester Examination',
+        paperType: 'COMBINED',
+        essayQuestionCount: 4,
+        mcqQuestionCount: 20,
+        durationHours: 3,
+        settingShare: {
+          isShared: true,
+          totalQuestions: 24,
+          questionsClaimed: 12,
+          essayQuestionsClaimed: 2,
+          mcqQuestionsClaimed: 10,
+        },
+      };
+
+      await service.validateAndEnforcePaperQuotas(mockLecturer1, metadata, [sharedRow]);
+      expect(sharedRow.settingShare.totalQuestions).toBe(24);
+      expect(sharedRow.settingShare.proportion).toBe(0.5);
+
+      const exceedingRow: any = {
+        ...sharedRow,
+        settingShare: { isShared: true, totalQuestions: 24, questionsClaimed: 25 },
+      };
+      await expect(
+        service.validateAndEnforcePaperQuotas(mockLecturer1, metadata, [exceedingRow]),
+      ).rejects.toThrow(BadRequestException);
+    });
+
     it('should reject second examiner when attempting to claim more questions than remaining', async () => {
       mockPaperStructureRepo.findOne.mockResolvedValue(sampleStructure);
 

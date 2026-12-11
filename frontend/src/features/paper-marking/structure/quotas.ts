@@ -119,6 +119,7 @@ export function settingQuotaErrors(
       : undefined;
     if (row.settingShare?.isShared) {
       const claimed = Number(row.settingShare.questionsClaimed);
+      const shareTotal = row.settingShare.totalQuestions ?? 0;
       if (!Number.isSafeInteger(claimed) || claimed < 1)
         errors.push({
           field: `${row.id}-settingShare-questions`,
@@ -126,12 +127,18 @@ export function settingQuotaErrors(
           message:
             'Enter a whole number of setting questions greater than zero.',
         });
-      else if (registeredTotal !== row.settingShare.totalQuestions)
+      else if (registeredTotal !== undefined && registeredTotal !== shareTotal)
         errors.push({
           field: `${row.id}-settingShare-questions`,
           step: 1,
           message:
             'The registered question total changed. Turn sharing off and on again to refresh this allocation.',
+        });
+      else if (shareTotal > 0 && claimed > shareTotal)
+        errors.push({
+          field: `${row.id}-settingShare-questions`,
+          step: 1,
+          message: `Shared setting cannot exceed the total of ${shareTotal} questions in this paper.`,
         });
       else if (availability && claimed > availability.remaining)
         errors.push({
@@ -163,7 +170,10 @@ export function settingQuotaErrors(
           step: 1,
           message: `Enter a whole number from 1 to ${markingTotal} for your marking share.`,
         });
-      else if (registeredTotal !== markingTotal)
+      else if (
+        registeredTotal !== undefined &&
+        registeredTotal !== markingTotal
+      )
         errors.push({
           field: `${row.id}-markingShare-questions`,
           step: 1,

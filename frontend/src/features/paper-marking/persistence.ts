@@ -189,6 +189,24 @@ export function toDraftPayload(
                   paper.settingShare.questionsClaimed,
                   'Setting questions claimed',
                 ),
+                ...(paper.settingShare.essayQuestionsClaimed !== undefined &&
+                paper.settingShare.essayQuestionsClaimed.trim() !== ''
+                  ? {
+                      essayQuestionsClaimed: numberValue(
+                        paper.settingShare.essayQuestionsClaimed,
+                        'Essay questions claimed',
+                      ),
+                    }
+                  : {}),
+                ...(paper.settingShare.mcqQuestionsClaimed !== undefined &&
+                paper.settingShare.mcqQuestionsClaimed.trim() !== ''
+                  ? {
+                      mcqQuestionsClaimed: numberValue(
+                        paper.settingShare.mcqQuestionsClaimed,
+                        'MCQ questions claimed',
+                      ),
+                    }
+                  : {}),
                 proportion:
                   paper.settingShare.totalQuestions > 0
                     ? Number(paper.settingShare.questionsClaimed) /
@@ -206,6 +224,24 @@ export function toDraftPayload(
                   paper.markingShare.questionsClaimed,
                   'Marking questions claimed',
                 ),
+                ...(paper.markingShare.essayQuestionsClaimed !== undefined &&
+                paper.markingShare.essayQuestionsClaimed.trim() !== ''
+                  ? {
+                      essayQuestionsClaimed: numberValue(
+                        paper.markingShare.essayQuestionsClaimed,
+                        'Essay questions marked',
+                      ),
+                    }
+                  : {}),
+                ...(paper.markingShare.mcqQuestionsClaimed !== undefined &&
+                paper.markingShare.mcqQuestionsClaimed.trim() !== ''
+                  ? {
+                      mcqQuestionsClaimed: numberValue(
+                        paper.markingShare.mcqQuestionsClaimed,
+                        'MCQ questions marked',
+                      ),
+                    }
+                  : {}),
                 proportion:
                   paper.markingShare.totalQuestions > 0
                     ? Number(paper.markingShare.questionsClaimed) /
@@ -311,10 +347,30 @@ function decodePaper(
       questionsClaimed < 0
     )
       throw new Error('Invalid saved examiner allocation.');
+    const essayClaimed =
+      share.essayQuestionsClaimed !== undefined &&
+      share.essayQuestionsClaimed !== null
+        ? Number(share.essayQuestionsClaimed)
+        : undefined;
+    const mcqClaimed =
+      share.mcqQuestionsClaimed !== undefined &&
+      share.mcqQuestionsClaimed !== null
+        ? Number(share.mcqQuestionsClaimed)
+        : undefined;
     return {
       isShared: true,
       totalQuestions,
       questionsClaimed: String(questionsClaimed),
+      ...(essayClaimed !== undefined &&
+      Number.isSafeInteger(essayClaimed) &&
+      essayClaimed >= 0
+        ? { essayQuestionsClaimed: String(essayClaimed) }
+        : {}),
+      ...(mcqClaimed !== undefined &&
+      Number.isSafeInteger(mcqClaimed) &&
+      mcqClaimed >= 0
+        ? { mcqQuestionsClaimed: String(mcqClaimed) }
+        : {}),
     };
   };
   const semester = stringOrEmpty(item.semester) || fallbackSemester;

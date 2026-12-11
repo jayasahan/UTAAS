@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Button } from '../../../components/common/Button';
+import { Alert } from '../../../components/common/Feedback';
 import {
   Checkbox,
   FormField,
@@ -20,7 +21,11 @@ import type {
   PaperRow,
   PaperShare,
 } from '../model';
-import { quantityLabels } from '../validation';
+import {
+  groupContinuousAssessmentsByModule,
+  MAX_CA_PER_MODULE,
+  quantityLabels,
+} from '../validation';
 import { OptionSelect } from '../../../components/common/OptionSelect';
 import type {
   CourseModuleOption,
@@ -33,7 +38,7 @@ import {
   DEFAULT_PAPER_TYPES,
   DEFAULT_QUANTITY_PRESETS,
 } from '../academicOptions';
-import { formatPaperCourseLabel } from '../model';
+import { enteredTotalQuestions, formatPaperCourseLabel } from '../model';
 import type { PaperStructureResponse } from '../structure/contracts';
 import {
   rowCourseCode,
@@ -188,9 +193,14 @@ export function PaymentTable({
     null,
   );
   function rowStructureContext(row: PaperRow) {
+    const enteredTotal = enteredTotalQuestions(row);
+    const enteredTotalOpt = enteredTotal > 0 ? enteredTotal : undefined;
     if (!structureByCourse) {
       return {
-        rowTotalQuestions: totalQuestions,
+        rowTotalQuestions: totalQuestions ?? enteredTotalOpt,
+        rowRegisteredTotal: totalQuestions,
+        rowRegisteredMcqQuestions: undefined as number | undefined,
+        rowRemainingQuestions: undefined as number | undefined,
         rowSettingUnavailable: settingUnavailable,
         rowStructureExists: structureExists,
         rowRegisteredPaperType: registeredPaperType,
@@ -207,13 +217,19 @@ export function PaymentTable({
     const rowRegisteredPaperType = structure?.exists
       ? (structure.paperStructure.paperType as 'ESSAY' | 'MCQ' | 'COMBINED')
       : undefined;
-    const rowTotalQuestions = structure?.exists
+    const rowRegisteredTotal = structure?.exists
       ? structure.paperStructure.totalQuestions
       : undefined;
-    const rowSettingUnavailable =
-      settingAvailability(structure, examinerId)?.wholePaperAvailable === false;
+    const rowRegisteredMcqQuestions = structure?.exists
+      ? structure.paperStructure.totalMcqQuestions
+      : undefined;
+    const availability = settingAvailability(structure, examinerId);
+    const rowSettingUnavailable = availability?.wholePaperAvailable === false;
     return {
-      rowTotalQuestions,
+      rowTotalQuestions: rowRegisteredTotal ?? enteredTotalOpt,
+      rowRegisteredTotal,
+      rowRegisteredMcqQuestions,
+      rowRemainingQuestions: availability?.remaining,
       rowSettingUnavailable,
       rowStructureExists,
       rowRegisteredPaperType,
@@ -239,7 +255,7 @@ export function PaymentTable({
           hint={
             rowTotalQuestions
               ? 'Enter the number of questions you are responsible for. The server checks the shared allocation.'
-              : 'A registered paper structure is required before entering a shared allocation.'
+              : 'Enter total questions in Paper type & questions (or select a registered paper) before entering a shared allocation.'
           }
           onChange={(event) =>
             onShareChange(
@@ -265,7 +281,7 @@ export function PaymentTable({
             step={1}
             inputMode="numeric"
             value={share.questionsClaimed}
-            hint={`Registered total: ${rowTotalQuestions} questions.`}
+            hint={`Paper total: ${rowTotalQuestions} questions.`}
             {...(errors.find((error) => error.field === `${fieldId}-questions`)
               ? {
                   error: errors.find(
@@ -286,6 +302,24 @@ export function PaymentTable({
     );
   }
   const presets = quantityPresets ?? DEFAULT_QUANTITY_PRESETS;
+  const caGroups = groupContinuousAssessmentsByModule(
+    papers,
+    fallbackCourseCode,
+  );
+  const caViolations = caGroups.filter(
+    (group) => group.rows.length > MAX_CA_PER_MODULE,
+  );
+  const caRowInfo = new Map<
+    string,
+    { position: number; total: number; exceeded: boolean }
+  >();
+  for (const group of caGroups) {
+    const total = group.rows.length;
+    const exceeded = total > MAX_CA_PER_MODULE;
+    group.rows.forEach(({ row }, idx) => {
+      caRowInfo.set(row.id, { position: idx + 1, total, exceeded });
+    });
+  }
 
   function paperSemesterField(row: PaperRow, index: number) {
     const id = `${row.id}-semester`;
@@ -337,32 +371,46 @@ export function PaymentTable({
       Boolean(row.examType) &&
       examTypesReady &&
       !examTypes.includes(row.examType);
+    const caInfo = caRowInfo.get(row.id);
     return (
-      <OptionSelect
-        id={id}
-        label={`Examination type — paper ${index + 1}`}
-        value={row.examType}
-        options={entries}
-        placeholder={
-          coursesLoading
-            ? 'Loading choices…'
-            : !examTypesReady
-              ? 'Load academic choices'
-              : entries.length === 0
-                ? 'No choices available'
-                : 'Select examination type'
-        }
-        disabled={!examTypesReady || entries.length === 0}
-        required
-        className="min-w-52"
-        {...(error ? { error } : {})}
-        {...(preservedUnavailableExamType
-          ? {
-              hint: 'Your current value is preserved. Choose an available value before continuing.',
-            }
-          : {})}
-        onChange={(event) => onChange(row.id, 'examType', event.target.value)}
-      />
+      <div className="space-y-1">
+        <OptionSelect
+          id={id}
+          label={`Examination type — paper ${index + 1}`}
+          value={row.examType}
+          options={entries}
+          placeholder={
+            coursesLoading
+              ? 'Loading choices…'
+              : !examTypesReady
+                ? 'Load academic choices'
+                : entries.length === 0
+                  ? 'No choices available'
+                  : 'Select examination type'
+          }
+          disabled={!examTypesReady || entries.length === 0}
+          required
+          className="min-w-52"
+          {...(error ? { error } : {})}
+          {...(preservedUnavailableExamType
+            ? {
+                hint: 'Your current value is preserved. Choose an available value before continuing.',
+              }
+            : {})}
+          onChange={(event) => onChange(row.id, 'examType', event.target.value)}
+        />
+        {caInfo?.exceeded && (
+          <p className="text-xs font-semibold text-warning">
+            CA {caInfo.position} of {caInfo.total} — exceeds max{' '}
+            {MAX_CA_PER_MODULE} per module
+          </p>
+        )}
+        {caInfo && !caInfo.exceeded && caInfo.total === MAX_CA_PER_MODULE && (
+          <p className="text-xs text-muted">
+            CA {caInfo.position} of {MAX_CA_PER_MODULE} (module limit reached)
+          </p>
+        )}
+      </div>
     );
   }
 
@@ -528,15 +576,69 @@ export function PaymentTable({
           ? `Estimates use the authenticated backend circular ${rates.circularReference} and its verified per-paper, per-script, per-hour, and per-candidate units. The backend calculates the final amount when the claim is submitted.`
           : 'Estimates are unavailable because a complete, unit-matched circular response is not available. Rates and amounts cannot be entered manually.'}
       </p>
+      {caViolations.length > 0 && (
+        <Alert
+          title={`Maximum ${MAX_CA_PER_MODULE} Continuous Assessments (CA) per module exceeded`}
+          tone="warning"
+          urgent
+        >
+          <div className="space-y-3">
+            {caViolations.map((violation) => {
+              const excess = violation.rows.length - MAX_CA_PER_MODULE;
+              return (
+                <div
+                  key={violation.moduleKey}
+                  className="space-y-2 rounded-control border border-amber-300 bg-white/80 p-3 text-ink"
+                >
+                  <p className="font-semibold text-brand">
+                    {violation.moduleLabel}: {violation.rows.length} Continuous
+                    Assessments entered (maximum {MAX_CA_PER_MODULE} allowed per
+                    module). Remove at least {excess} CA{' '}
+                    {excess === 1 ? 'entry' : 'entries'} of your choice below or
+                    change the examination type.
+                  </p>
+                  <ul className="space-y-1.5">
+                    {violation.rows.map(({ row, index }) => (
+                      <li
+                        key={row.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
+                      >
+                        <span className="min-w-0 [overflow-wrap:anywhere]">
+                          <span className="font-semibold text-brand">
+                            Paper {index + 1}
+                          </span>
+                          {row.semester ? ` · ${row.semester}` : ''}
+                          {row.title ? ` · ${row.title}` : ''}
+                          {Number(row.scriptCount) > 0
+                            ? ` · ${row.scriptCount} scripts`
+                            : ''}
+                          {Number(row.settingCount) > 0
+                            ? ` · ${row.settingCount} set`
+                            : ''}
+                        </span>
+                        <Button
+                          variant="danger"
+                          aria-label={`Remove CA paper ${index + 1} for ${violation.moduleLabel}`}
+                          onClick={() => onRemove(row.id)}
+                        >
+                          Remove
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        </Alert>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-slate-200 bg-slate-50 px-3 py-2">
         <div
           className="flex flex-wrap items-center gap-1.5"
           role="group"
           aria-label="Jump to table section"
         >
-          <span className="mr-1 text-xs font-medium text-muted">
-            Jump to:
-          </span>
+          <span className="mr-1 text-xs font-medium text-muted">Jump to:</span>
           {(
             [
               ['start', 'Paper Info'],
@@ -649,12 +751,51 @@ export function PaymentTable({
             {papers.map((row, index) => {
               const {
                 rowTotalQuestions,
+                rowRegisteredTotal,
+                rowRegisteredMcqQuestions,
+                rowRemainingQuestions,
                 rowSettingUnavailable,
                 rowStructureExists,
                 rowRegisteredPaperType,
               } = rowStructureContext(row);
+              const effectivePaperType =
+                rowStructureExists && rowRegisteredPaperType
+                  ? rowRegisteredPaperType
+                  : row.paperType;
+              const rowMcqMax = rowStructureExists
+                ? (rowRegisteredMcqQuestions ?? 0)
+                : /^\d+$/.test(row.mcqQuestionCount.trim())
+                  ? Number(row.mcqQuestionCount.trim())
+                  : 0;
+              const rowEssayMax = rowStructureExists
+                ? effectivePaperType === 'COMBINED'
+                  ? Math.max(0, (rowRegisteredTotal ?? 0) - rowMcqMax)
+                  : effectivePaperType === 'MCQ'
+                    ? 0
+                    : (rowRegisteredTotal ?? 0)
+                : /^\d+$/.test(row.essayQuestionCount.trim())
+                  ? Number(row.essayQuestionCount.trim())
+                  : 0;
+              const markingSynced = Boolean(
+                row.settingShare?.isShared &&
+                row.markingShare?.isShared &&
+                row.markingShare.questionsClaimed ===
+                  row.settingShare.questionsClaimed,
+              );
+              const updateYourShare = (nextShare: PaperShare) => {
+                onShareChange(row.id, 'settingShare', nextShare);
+                if (markingSynced) {
+                  onShareChange(row.id, 'markingShare', nextShare);
+                }
+              };
+              const rowCaExceeded = caRowInfo.get(row.id)?.exceeded === true;
               return (
-                <tr key={row.id} className="even:bg-slate-50">
+                <tr
+                  key={row.id}
+                  className={
+                    rowCaExceeded ? 'bg-amber-50/70' : 'even:bg-slate-50'
+                  }
+                >
                   <TableCell>{paperSemesterField(row, index)}</TableCell>
                   <TableCell>{paperTitleField(row, index)}</TableCell>
                   <TableCell>{paperExamTypeField(row, index)}</TableCell>
@@ -739,6 +880,252 @@ export function PaymentTable({
                           )}
                         </div>
                       )}
+                      {rowTotalQuestions !== undefined &&
+                        rowTotalQuestions > 0 && (
+                          <p className="rounded bg-slate-100 px-2 py-1 text-xs font-medium text-brand">
+                            {rowStructureExists
+                              ? 'Registered total'
+                              : 'Total in paper'}
+                            : {rowTotalQuestions} question
+                            {rowTotalQuestions === 1 ? '' : 's'}
+                            {effectivePaperType === 'COMBINED'
+                              ? ` (${rowEssayMax} Essay + ${rowMcqMax} MCQ)`
+                              : ''}
+                            {rowRemainingQuestions !== undefined
+                              ? ` · ${rowRemainingQuestions} remaining`
+                              : ''}
+                          </p>
+                        )}
+                      <div className="space-y-2 border-t border-slate-200 pt-2">
+                        <Checkbox
+                          id={`${row.id}-shared-paper`}
+                          label="Shared with other lecturers?"
+                          checked={Boolean(row.settingShare?.isShared)}
+                          disabled={!rowTotalQuestions}
+                          hint={
+                            rowTotalQuestions
+                              ? 'Check if multiple lecturers split this paper, then enter the questions done by you.'
+                              : 'Enter total questions above to specify how many questions you did.'
+                          }
+                          onChange={(event) => {
+                            if (event.target.checked && rowTotalQuestions) {
+                              onShareChange(row.id, 'settingShare', {
+                                isShared: true,
+                                totalQuestions: rowTotalQuestions,
+                                questionsClaimed: '0',
+                                ...(effectivePaperType === 'COMBINED'
+                                  ? {
+                                      essayQuestionsClaimed: '0',
+                                      mcqQuestionsClaimed: '0',
+                                    }
+                                  : {}),
+                              });
+                            } else {
+                              onShareChange(row.id, 'settingShare', undefined);
+                              if (markingSynced) {
+                                onShareChange(
+                                  row.id,
+                                  'markingShare',
+                                  undefined,
+                                );
+                              }
+                            }
+                          }}
+                        />
+                        {row.settingShare?.isShared &&
+                          rowTotalQuestions !== undefined &&
+                          rowTotalQuestions > 0 && (
+                            <div className="space-y-2 rounded-control border border-blue-200 bg-blue-50/60 p-2.5">
+                              {effectivePaperType === 'COMBINED' ? (
+                                <>
+                                  <Input
+                                    id={`${row.id}-settingShare-essay`}
+                                    label={`Essay questions done by you — paper ${index + 1}`}
+                                    type="number"
+                                    min={0}
+                                    max={rowEssayMax}
+                                    step={1}
+                                    inputMode="numeric"
+                                    value={
+                                      row.settingShare.essayQuestionsClaimed ??
+                                      '0'
+                                    }
+                                    hint={`Out of ${rowEssayMax} essay questions.`}
+                                    {...(errors.find(
+                                      (e) =>
+                                        e.field ===
+                                        `${row.id}-settingShare-essay`,
+                                    )
+                                      ? {
+                                          error: errors.find(
+                                            (e) =>
+                                              e.field ===
+                                              `${row.id}-settingShare-essay`,
+                                          )!.message,
+                                        }
+                                      : {})}
+                                    onChange={(event) => {
+                                      const nextEssay = event.target.value;
+                                      const currentMcq =
+                                        row.settingShare?.mcqQuestionsClaimed ??
+                                        '0';
+                                      const essayNum = /^\d+$/.test(
+                                        nextEssay.trim(),
+                                      )
+                                        ? Number(nextEssay.trim())
+                                        : 0;
+                                      const mcqNum = /^\d+$/.test(
+                                        currentMcq.trim(),
+                                      )
+                                        ? Number(currentMcq.trim())
+                                        : 0;
+                                      updateYourShare({
+                                        isShared: true,
+                                        totalQuestions: rowTotalQuestions,
+                                        questionsClaimed: String(
+                                          essayNum + mcqNum,
+                                        ),
+                                        essayQuestionsClaimed: nextEssay,
+                                        mcqQuestionsClaimed: currentMcq,
+                                      });
+                                    }}
+                                  />
+                                  <Input
+                                    id={`${row.id}-settingShare-mcq`}
+                                    label={`MCQ questions done by you — paper ${index + 1}`}
+                                    type="number"
+                                    min={0}
+                                    max={rowMcqMax}
+                                    step={1}
+                                    inputMode="numeric"
+                                    value={
+                                      row.settingShare.mcqQuestionsClaimed ??
+                                      '0'
+                                    }
+                                    hint={`Out of ${rowMcqMax} MCQ questions.`}
+                                    {...(errors.find(
+                                      (e) =>
+                                        e.field ===
+                                        `${row.id}-settingShare-mcq`,
+                                    )
+                                      ? {
+                                          error: errors.find(
+                                            (e) =>
+                                              e.field ===
+                                              `${row.id}-settingShare-mcq`,
+                                          )!.message,
+                                        }
+                                      : {})}
+                                    onChange={(event) => {
+                                      const nextMcq = event.target.value;
+                                      const currentEssay =
+                                        row.settingShare
+                                          ?.essayQuestionsClaimed ?? '0';
+                                      const essayNum = /^\d+$/.test(
+                                        currentEssay.trim(),
+                                      )
+                                        ? Number(currentEssay.trim())
+                                        : 0;
+                                      const mcqNum = /^\d+$/.test(
+                                        nextMcq.trim(),
+                                      )
+                                        ? Number(nextMcq.trim())
+                                        : 0;
+                                      updateYourShare({
+                                        isShared: true,
+                                        totalQuestions: rowTotalQuestions,
+                                        questionsClaimed: String(
+                                          essayNum + mcqNum,
+                                        ),
+                                        essayQuestionsClaimed: currentEssay,
+                                        mcqQuestionsClaimed: nextMcq,
+                                      });
+                                    }}
+                                  />
+                                </>
+                              ) : (
+                                <Input
+                                  id={`${row.id}-settingShare-done`}
+                                  label={`${effectivePaperType === 'MCQ' ? 'MCQ questions done by you' : 'Questions done by you'} — paper ${index + 1}`}
+                                  type="number"
+                                  min={1}
+                                  max={rowTotalQuestions}
+                                  step={1}
+                                  inputMode="numeric"
+                                  value={row.settingShare.questionsClaimed}
+                                  hint={`Out of ${rowTotalQuestions} total questions.`}
+                                  {...(errors.find(
+                                    (e) =>
+                                      e.field ===
+                                      `${row.id}-settingShare-questions`,
+                                  )
+                                    ? {
+                                        error: errors.find(
+                                          (e) =>
+                                            e.field ===
+                                            `${row.id}-settingShare-questions`,
+                                        )!.message,
+                                      }
+                                    : {})}
+                                  onChange={(event) => {
+                                    const nextVal = event.target.value;
+                                    updateYourShare({
+                                      isShared: true,
+                                      totalQuestions: rowTotalQuestions,
+                                      questionsClaimed: nextVal,
+                                      ...(effectivePaperType === 'MCQ'
+                                        ? { mcqQuestionsClaimed: nextVal }
+                                        : { essayQuestionsClaimed: nextVal }),
+                                    });
+                                  }}
+                                />
+                              )}
+                              {(() => {
+                                const done = Number(
+                                  row.settingShare.questionsClaimed,
+                                );
+                                const pct =
+                                  Number.isFinite(done) &&
+                                  done >= 0 &&
+                                  rowTotalQuestions > 0
+                                    ? Math.round(
+                                        (done / rowTotalQuestions) * 100,
+                                      )
+                                    : 0;
+                                return (
+                                  <p className="text-xs font-semibold text-brand">
+                                    Your share:{' '}
+                                    {Number.isFinite(done) ? done : 0} of{' '}
+                                    {rowTotalQuestions} questions ({pct}%)
+                                  </p>
+                                );
+                              })()}
+                              <Checkbox
+                                id={`${row.id}-sync-marking-share`}
+                                label="Apply same share to script marking"
+                                checked={markingSynced}
+                                onChange={(event) => {
+                                  if (
+                                    event.target.checked &&
+                                    row.settingShare
+                                  ) {
+                                    onShareChange(
+                                      row.id,
+                                      'markingShare',
+                                      row.settingShare,
+                                    );
+                                  } else {
+                                    onShareChange(
+                                      row.id,
+                                      'markingShare',
+                                      undefined,
+                                    );
+                                  }
+                                }}
+                              />
+                            </div>
+                          )}
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>
